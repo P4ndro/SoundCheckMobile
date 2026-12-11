@@ -1,10 +1,11 @@
-import { router, Stack, useNavigation, usePreventRemove } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Stack } from 'expo-router';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { HeaderTextButton } from '@/components/header-text-button';
 import { SegmentedControl } from '@/components/segmented-control';
-import { useTheme } from '@/theme/theme-context';
-import { space, type } from '@/theme/tokens';
+import { useDiscardGuard } from '@/hooks/use-discard-guard';
+import { space } from '@/theme/tokens';
 
 import { Field } from './components/field';
 import { LyricsEditor } from './components/lyrics-editor';
@@ -35,41 +36,15 @@ type Props = { initial?: SongInput; onSave: (input: SongInput) => void };
 
 /** Shared by "New song" and "Edit song". Only the title is required. */
 export function SongForm({ initial = EMPTY, onSave }: Props) {
-  const { theme } = useTheme();
-  const navigation = useNavigation();
   const [start] = useState(() => toDraft(initial));
   const [draft, setDraft] = useState(start);
   const [errors, setErrors] = useState<{ title?: string; length?: string; bpm?: string }>({});
-  // Set once the person has saved or chosen to discard.
-  const [leaving, setLeaving] = useState(false);
-
   const dirty = (Object.keys(start) as (keyof typeof start)[]).some((name) => draft[name] !== start[name]);
+  const { cancel, leave } = useDiscardGuard(dirty);
 
   const set = <K extends keyof typeof draft>(name: K, value: (typeof draft)[K]) => {
     setDraft((current) => ({ ...current, [name]: value }));
   };
-
-  const confirmDiscard = (onDiscard: () => void) => {
-    Alert.alert('Discard changes?', 'Your edits to this song are not saved.', [
-      { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: onDiscard },
-    ]);
-  };
-
-  const cancel = () => {
-    if (dirty) confirmDiscard(() => setLeaving(true));
-    else setLeaving(true);
-  };
-
-  // Covers leaving without the Cancel button, such as the Android back button.
-  usePreventRemove(dirty && !leaving, ({ data }) => {
-    confirmDiscard(() => navigation.dispatch(data.action));
-  });
-
-  // Leave only after the guard above has been switched off by a render.
-  useEffect(() => {
-    if (leaving) router.back();
-  }, [leaving]);
 
   const save = () => {
     const title = draft.title.trim();
@@ -94,14 +69,8 @@ export function SongForm({ initial = EMPTY, onSave }: Props) {
       lyrics: draft.lyrics.trim(),
       notes: draft.notes.trim(),
     });
-    setLeaving(true);
+    leave();
   };
-
-  const headerButton = (label: string, onPress: () => void, bold = false) => (
-    <Pressable accessibilityRole="button" hitSlop={12} onPress={onPress}>
-      <Text style={[type.body, { color: theme.accent, fontWeight: bold ? '700' : '400' }]}>{label}</Text>
-    </Pressable>
-  );
 
   return (
     <ScrollView
@@ -111,8 +80,8 @@ export function SongForm({ initial = EMPTY, onSave }: Props) {
       automaticallyAdjustKeyboardInsets>
       <Stack.Screen
         options={{
-          headerLeft: () => headerButton('Cancel', cancel),
-          headerRight: () => headerButton('Save', save, true),
+          headerLeft: () => <HeaderTextButton label="Cancel" onPress={cancel} />,
+          headerRight: () => <HeaderTextButton label="Save" onPress={save} bold />,
         }}
       />
       <Field
@@ -120,6 +89,7 @@ export function SongForm({ initial = EMPTY, onSave }: Props) {
         value={draft.title}
         onChangeText={(value) => set('title', value)}
         error={errors.title}
+        maxLength={80}
       />
       <SegmentedControl
         value={draft.status}

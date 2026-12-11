@@ -55,6 +55,15 @@ export function BandDrawer({ onClose }: { onClose: () => void }) {
             </Pressable>
           );
         })}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => open('/bands/new')}
+          style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.raised }]}>
+          <View style={[styles.add, { borderColor: theme.border }]}>
+            <SymbolView name={{ ios: 'plus', android: 'add' }} tintColor={theme.muted} size={18} />
+          </View>
+          <Text style={[styles.name, { color: theme.muted }]}>New band</Text>
+        </Pressable>
       </ScrollView>
       <View style={[styles.footer, { borderColor: theme.border }]}>
         {link('Band profile', { ios: 'person.3', android: 'groups' }, '/band')}
@@ -70,5 +79,6 @@ const styles = StyleSheet.create({
   heading: { ...type.caption, fontWeight: '600', paddingHorizontal: space.s, marginBottom: space.s },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: TOUCH + space.s, borderRadius: radius.s, paddingHorizontal: space.s },
   name: { ...type.body, flex: 1 },
+  add: { width: 32, height: 32, borderRadius: 8, borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.s },
 });

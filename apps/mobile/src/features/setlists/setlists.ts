@@ -16,6 +16,7 @@ export function setlistSongs(setlist: Setlist, songs: Song[]) {
 
 export function setlistSummary(songs: Song[]) {
   const seconds = songs.reduce((total, song) => total + song.durationSeconds, 0);
+  if (songs.length === 0) return 'No songs yet';
   return `${songs.length} ${songs.length === 1 ? 'song' : 'songs'} · ${formatDuration(seconds)}`;
 }
 

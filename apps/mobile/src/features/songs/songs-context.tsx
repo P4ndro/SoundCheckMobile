@@ -2,6 +2,8 @@ import { createContext, use, useState, type ReactNode } from 'react';
 
 import { useBands } from '@/features/bands/bands-context';
 
+import { newId } from '@/lib/id';
+
 import { SAMPLE_SONGS } from './sample-songs';
 import type { Song, SongInput } from './types';
 
@@ -24,7 +26,7 @@ export function SongsProvider({ children }: { children: ReactNode }) {
   const addSong = (input: SongInput) => {
     const created: Song = {
       ...input,
-      id: `local-${Date.now()}`,
+      id: newId(),
       bandId: currentBand.id,
       parts: [],
       updatedAt: new Date().toISOString(),

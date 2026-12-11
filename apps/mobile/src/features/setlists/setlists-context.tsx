@@ -2,6 +2,8 @@ import { createContext, use, useState, type ReactNode } from 'react';
 
 import { useBands } from '@/features/bands/bands-context';
 
+import { newId } from '@/lib/id';
+
 import { SAMPLE_SETLISTS, type Setlist } from './setlists';
 
 type SetlistsState = {
@@ -29,7 +31,7 @@ export function SetlistsProvider({ children }: { children: ReactNode }) {
   const state: SetlistsState = {
     setlists: all.filter((setlist) => setlist.bandId === currentBand.id),
     createSetlist: (name, songIds = []) => {
-      const created = { id: `local-${Date.now()}`, bandId: currentBand.id, name, songIds, pinned: false };
+      const created = { id: newId(), bandId: currentBand.id, name, songIds, pinned: false };
       setAll((current) => [...current, created]);
     },
     renameSetlist: (id, name) => update(id, (setlist) => ({ ...setlist, name })),

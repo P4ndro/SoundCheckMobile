@@ -20,7 +20,7 @@ export function AddSongsScreen() {
 
   return (
     <FlatList
-      data={songs}
+      data={[...songs].sort((a, b) => a.title.localeCompare(b.title))}
       keyExtractor={(song) => song.id}
       contentContainerStyle={styles.list}
       renderItem={({ item }) => {
