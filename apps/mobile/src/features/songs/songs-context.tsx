@@ -9,6 +9,7 @@ type SongsState = {
   songs: Song[];
   addSong: (input: SongInput) => void;
   updateSong: (id: string, input: SongInput) => void;
+  deleteSong: (id: string) => void;
 };
 
 const SongsContext = createContext<SongsState | null>(null);
@@ -36,7 +37,9 @@ export function SongsProvider({ children }: { children: ReactNode }) {
     setSongs((current) => current.map((song) => (song.id === id ? { ...song, ...input, updatedAt } : song)));
   };
 
-  return <SongsContext value={{ songs, addSong, updateSong }}>{children}</SongsContext>;
+  const deleteSong = (id: string) => setSongs((current) => current.filter((song) => song.id !== id));
+
+  return <SongsContext value={{ songs, addSong, updateSong, deleteSong }}>{children}</SongsContext>;
 }
 
 export function useSongs() {

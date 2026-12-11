@@ -1,9 +1,11 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HeaderActions } from '@/components/header-actions';
 import { SegmentedControl } from '@/components/segmented-control';
+import { SongActions, type SongActionStep } from '@/features/setlists/song-actions';
 import { useTheme } from '@/theme/theme-context';
 import { space, type } from '@/theme/tokens';
 
@@ -22,9 +24,11 @@ export function SongScreen() {
   const insets = useSafeAreaInsets();
   const [section, setSection] = useState<(typeof SECTIONS)[number]>('Lyrics');
   const [stageMode, setStageMode] = useState(false);
+  const [sheet, setSheet] = useState<SongActionStep | null>(null);
   const song = songs.find((item) => item.id === id);
 
-  if (!song) return <Text style={[styles.missing, { color: theme.muted }]}>Song not found.</Text>;
+  // Only reachable for the moment between deleting a song and leaving its screen.
+  if (!song) return null;
 
   const summary = [song.key, song.bpm && `${song.bpm} BPM`, song.tuning, formatDuration(song.durationSeconds)]
     .filter(Boolean)
@@ -38,13 +42,21 @@ export function SongScreen() {
           headerShown: !stageMode,
           headerShadowVisible: false,
           headerRight: () => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Edit song"
-              hitSlop={12}
-              onPress={() => router.push({ pathname: '/songs/edit/[id]', params: { id: song.id } })}>
-              <Text style={[type.body, { color: theme.accent }]}>Edit</Text>
-            </Pressable>
+            <HeaderActions
+              actions={[
+                {
+                  label: 'Edit song',
+                  icon: { ios: 'pencil', android: 'edit' },
+                  onPress: () => router.push({ pathname: '/songs/edit/[id]', params: { id: song.id } }),
+                },
+                {
+                  label: 'Add to setlist',
+                  icon: { ios: 'text.badge.plus', android: 'playlist_add' },
+                  onPress: () => setSheet('setlists'),
+                },
+                { label: 'Delete song', icon: { ios: 'trash', android: 'delete' }, onPress: () => setSheet('delete') },
+              ]}
+            />
           ),
         }}
       />
@@ -68,6 +80,15 @@ export function SongScreen() {
       )}
       {section === 'Details' && <SongDetails song={song} />}
       {section === 'Tabs' && <SongTabs parts={song.parts} />}
+      {sheet && (
+        <SongActions
+          key={sheet}
+          song={song}
+          initialStep={sheet}
+          onClose={() => setSheet(null)}
+          onDeleted={() => router.back()}
+        />
+      )}
     </View>
   );
 }
@@ -77,5 +98,4 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: space.l, gap: space.l, paddingBottom: space.s },
   heading: { gap: space.xs },
   title: type.title,
-  missing: { textAlign: 'center', marginTop: space.xl },
 });

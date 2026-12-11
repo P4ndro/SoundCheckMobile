@@ -8,10 +8,10 @@ import { formatDuration } from '../format';
 import type { Song } from '../types';
 import { StatusLabel } from './status-label';
 
-type Props = { song: Song; first: boolean; last: boolean };
+type Props = { song: Song; first: boolean; last: boolean; onLongPress: () => void };
 
 /** Rows share one surface and are split by hairlines, so the list reads as a single group. */
-export function SongRow({ song, first, last }: Props) {
+export function SongRow({ song, first, last, onLongPress }: Props) {
   const { theme } = useTheme();
   const details = [song.key, song.bpm && `${song.bpm} BPM`, song.tuning !== 'Standard' && song.tuning, song.genre]
     .filter(Boolean)
@@ -20,6 +20,8 @@ export function SongRow({ song, first, last }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityHint="Hold for options"
+      onLongPress={onLongPress}
       onPress={() => router.push({ pathname: '/songs/[id]', params: { id: song.id } })}
       style={({ pressed }) => [
         { backgroundColor: pressed ? theme.raised : theme.surface },
