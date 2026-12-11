@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { BandsProvider } from '@/features/bands/bands-context';
+import { ChatProvider } from '@/features/chat/chat-context';
 import { CalendarProvider } from '@/features/calendar/calendar-context';
 import { SetlistsProvider } from '@/features/setlists/setlists-context';
 import { SongsProvider } from '@/features/songs/songs-context';
@@ -39,6 +40,8 @@ function Navigation() {
         <Stack.Screen name="goals/form" options={{ presentation: 'modal' }} />
         <Stack.Screen name="goals/[id]" options={{ title: '' }} />
         <Stack.Screen name="setlists/add/[id]" options={{ title: 'Add songs', presentation: 'modal' }} />
+        <Stack.Screen name="chat/info" options={{ title: 'Chat info' }} />
+        <Stack.Screen name="chat/reminder" options={{ presentation: 'modal' }} />
         <Stack.Screen name="bands/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="band" options={{ title: 'Band profile' }} />
         <Stack.Screen name="profile" options={{ title: 'Your profile' }} />
@@ -56,7 +59,9 @@ export default function RootLayout() {
           <SongsProvider>
             <SetlistsProvider>
               <CalendarProvider>
-                <Navigation />
+                <ChatProvider>
+                  <Navigation />
+                </ChatProvider>
               </CalendarProvider>
             </SetlistsProvider>
           </SongsProvider>
