@@ -1,30 +1,42 @@
 import { createContext, use, useState, type ReactNode } from 'react';
 
-import { SAMPLE_SONGS } from './sample-songs';
-import type { NewSong, Song } from './types';
+import { useBands } from '@/features/bands/bands-context';
 
-type SongsState = { songs: Song[]; addSong: (song: NewSong) => void };
+import { SAMPLE_SONGS } from './sample-songs';
+import type { Song, SongInput } from './types';
+
+type SongsState = {
+  songs: Song[];
+  addSong: (input: SongInput) => void;
+  updateSong: (id: string, input: SongInput) => void;
+};
 
 const SongsContext = createContext<SongsState | null>(null);
 
 // Temporary in-memory store. TanStack Query and the API replace it later.
 export function SongsProvider({ children }: { children: ReactNode }) {
-  const [songs, setSongs] = useState(SAMPLE_SONGS);
+  const { currentBand } = useBands();
+  const [allSongs, setSongs] = useState(SAMPLE_SONGS);
+  // Everything outside this provider only ever sees the active band's songs.
+  const songs = allSongs.filter((song) => song.bandId === currentBand.id);
 
-  const addSong = (song: NewSong) => {
+  const addSong = (input: SongInput) => {
     const created: Song = {
-      ...song,
+      ...input,
       id: `local-${Date.now()}`,
-      tuning: 'Standard',
-      notes: '',
-      lyrics: '',
+      bandId: currentBand.id,
       parts: [],
       updatedAt: new Date().toISOString(),
     };
     setSongs((current) => [created, ...current]);
   };
 
-  return <SongsContext value={{ songs, addSong }}>{children}</SongsContext>;
+  const updateSong = (id: string, input: SongInput) => {
+    const updatedAt = new Date().toISOString();
+    setSongs((current) => current.map((song) => (song.id === id ? { ...song, ...input, updatedAt } : song)));
+  };
+
+  return <SongsContext value={{ songs, addSong, updateSong }}>{children}</SongsContext>;
 }
 
 export function useSongs() {

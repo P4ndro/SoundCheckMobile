@@ -1,13 +1,16 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { useTheme } from './theme-context';
-import { THEMES, type ThemeId } from './themes';
+import { useTheme } from '@/theme/theme-context';
+import { THEMES, type ThemeId } from '@/theme/themes';
 
-export function ThemeScreen() {
+export function SettingsScreen() {
   const { theme, themeId, setThemeId } = useTheme();
 
   return (
-    <View style={styles.list}>
+    <ScrollView contentContainerStyle={styles.list}>
+      <Text accessibilityRole="header" style={{ color: theme.muted }}>
+        Theme
+      </Text>
       {(Object.keys(THEMES) as ThemeId[]).map((id) => (
         <Pressable
           key={id}
@@ -22,7 +25,7 @@ export function ThemeScreen() {
           <Text style={[styles.name, { color: theme.text }]}>{THEMES[id].name}</Text>
         </Pressable>
       ))}
-    </View>
+    </ScrollView>
   );
 }
 

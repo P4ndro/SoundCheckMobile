@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from '@/components/icon-button';
 import { SegmentedControl } from '@/components/segmented-control';
+import { BandSwitcher } from '@/features/bands/band-switcher';
+import { useBands } from '@/features/bands/bands-context';
 import { useTheme } from '@/theme/theme-context';
 import { radius, space, TOUCH, type } from '@/theme/tokens';
 
@@ -18,6 +20,12 @@ import { STATUSES, type SongStatus } from './types';
 const STATUS_FILTERS = ['all', ...Object.keys(STATUSES)] as ('all' | SongStatus)[];
 
 export function SongListScreen() {
+  const { currentBand } = useBands();
+  // Remounting on band change clears the search and filters.
+  return <BandSongList key={currentBand.id} />;
+}
+
+function BandSongList() {
   const { theme } = useTheme();
   const { songs } = useSongs();
   const insets = useSafeAreaInsets();
@@ -36,15 +44,11 @@ export function SongListScreen() {
 
   const header = (
     <View style={styles.header}>
+      <BandSwitcher />
       <View style={styles.titleRow}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
           Songs
         </Text>
-        <IconButton
-          label="Change theme"
-          icon={{ ios: 'paintpalette', android: 'palette' }}
-          onPress={() => router.push('/theme')}
-        />
         <IconButton
           primary
           label="Add song"

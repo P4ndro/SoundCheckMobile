@@ -10,6 +10,7 @@ export type Part = { member: string; instrument: string; tab: string };
 
 export type Song = {
   id: string;
+  bandId: string;
   title: string;
   genre: string;
   status: SongStatus;
@@ -24,4 +25,8 @@ export type Song = {
   updatedAt: string;
 };
 
-export type NewSong = Pick<Song, 'title' | 'genre' | 'status' | 'durationSeconds' | 'key' | 'bpm'>;
+/** The fields a person can edit. */
+export type SongInput = Pick<
+  Song,
+  'title' | 'genre' | 'status' | 'durationSeconds' | 'key' | 'bpm' | 'tuning' | 'lyrics' | 'notes'
+>;

@@ -1,6 +1,8 @@
 import { Tabs } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 
+import { BandSwitcher } from '@/features/bands/band-switcher';
+
 type Tab = { name: string; title: string; icon: SymbolViewProps['name'] };
 
 const TABS: Tab[] = [
@@ -37,6 +39,7 @@ export default function TabsLayout() {
             title,
             // Songs draws its own large title.
             headerShown: name !== 'index',
+            headerLeft: () => <BandSwitcher compact />,
             tabBarIcon: ({ color, size }) => (
               <SymbolView name={icon} tintColor={color} size={size} />
             ),

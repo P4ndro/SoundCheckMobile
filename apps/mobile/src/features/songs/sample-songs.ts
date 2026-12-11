@@ -1,12 +1,5 @@
 import type { Song } from './types';
 
-const guitarTab = `e|-----------------|
-B|-----------------|
-G|-----------------|
-D|---------2---4---|
-A|-2---2---2---4---|
-E|-0---0-------2---|`;
-
 const bassTab = `G|-----------------|
 D|-----------------|
 A|---------3---5---|
@@ -15,6 +8,7 @@ E|-0---0-----------|`;
 export const SAMPLE_SONGS: Song[] = [
   {
     id: 'night-bus',
+    bandId: 'magistros',
     title: 'Night Bus',
     genre: 'Indie',
     status: 'ready',
@@ -43,13 +37,13 @@ export const SAMPLE_SONGS: Song[] = [
 [C]Ride it to the [G]morning
 [D]Ride it till it [Em]ends`,
     parts: [
-      { member: 'Nika', instrument: 'Guitar, vocals', tab: guitarTab },
-      { member: 'Luka', instrument: 'Bass', tab: bassTab },
+      { member: 'Sandro', instrument: 'Bass', tab: bassTab },
     ],
     updatedAt: '2026-12-09',
   },
   {
     id: 'paper-rooms',
+    bandId: 'magistros',
     title: 'Paper Rooms',
     genre: 'Pop',
     status: 'rehearsing',
@@ -66,6 +60,7 @@ export const SAMPLE_SONGS: Song[] = [
   },
   {
     id: 'low-tide',
+    bandId: 'magistros',
     title: 'Low Tide',
     genre: 'Rock',
     status: 'ready',
@@ -82,6 +77,7 @@ export const SAMPLE_SONGS: Song[] = [
   },
   {
     id: 'untitled-riff',
+    bandId: 'magistros',
     title: 'Untitled riff',
     genre: 'Rock',
     status: 'idea',
@@ -93,5 +89,21 @@ export const SAMPLE_SONGS: Song[] = [
     lyrics: '',
     parts: [],
     updatedAt: '2026-12-10',
+  },
+  {
+    id: 'glass-hours',
+    bandId: 'night-buses',
+    title: 'Glass Hours',
+    genre: 'Pop',
+    status: 'rehearsing',
+    durationSeconds: 198,
+    key: 'C',
+    bpm: 108,
+    tuning: 'Standard',
+    notes: '',
+    lyrics: `# Verse 1
+[C]Hold the [Am]morning still`,
+    parts: [],
+    updatedAt: '2026-12-05',
   },
 ];

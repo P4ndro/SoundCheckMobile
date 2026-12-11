@@ -1,6 +1,6 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SegmentedControl } from '@/components/segmented-control';
@@ -32,7 +32,22 @@ export function SongScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: stageMode ? insets.top : 0, paddingBottom: insets.bottom }]}>
-      <Stack.Screen options={{ title: '', headerShown: !stageMode, headerShadowVisible: false }} />
+      <Stack.Screen
+        options={{
+          title: '',
+          headerShown: !stageMode,
+          headerShadowVisible: false,
+          headerRight: () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Edit song"
+              hitSlop={12}
+              onPress={() => router.push({ pathname: '/songs/edit/[id]', params: { id: song.id } })}>
+              <Text style={[type.body, { color: theme.accent }]}>Edit</Text>
+            </Pressable>
+          ),
+        }}
+      />
       {!stageMode && (
         <View style={styles.header}>
           <View style={styles.heading}>

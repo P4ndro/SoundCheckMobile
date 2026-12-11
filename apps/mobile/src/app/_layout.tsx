@@ -1,6 +1,9 @@
 import { DarkTheme, enableLegacyHeaderAppearance, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { BandsProvider } from '@/features/bands/bands-context';
 import { SongsProvider } from '@/features/songs/songs-context';
 import { AppThemeProvider, useTheme } from '@/theme/theme-context';
 
@@ -26,9 +29,12 @@ function Navigation() {
     <ThemeProvider value={navigationTheme}>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="(drawer)" options={{ headerShown: false }} />
         <Stack.Screen name="songs/new" options={{ title: 'New song', presentation: 'modal' }} />
-        <Stack.Screen name="theme" options={{ title: 'Theme', presentation: 'modal' }} />
+        <Stack.Screen name="songs/edit/[id]" options={{ title: 'Edit song', presentation: 'modal' }} />
+        <Stack.Screen name="band" options={{ title: 'Band profile' }} />
+        <Stack.Screen name="profile" options={{ title: 'Your profile' }} />
+        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
       </Stack>
     </ThemeProvider>
   );
@@ -36,10 +42,18 @@ function Navigation() {
 
 export default function RootLayout() {
   return (
-    <AppThemeProvider>
-      <SongsProvider>
-        <Navigation />
-      </SongsProvider>
-    </AppThemeProvider>
+    <GestureHandlerRootView style={styles.root}>
+      <AppThemeProvider>
+        <BandsProvider>
+          <SongsProvider>
+            <Navigation />
+          </SongsProvider>
+        </BandsProvider>
+      </AppThemeProvider>
+    </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+});
