@@ -1,13 +1,1 @@
-import { StyleSheet, Text, View } from 'react-native';
-
-export default function ChatScreen() {
-  return (
-    <View style={styles.container}>
-      <Text>No messages yet</Text>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-});
+export { ChatScreen as default } from '@/features/chat/chat-screen';
