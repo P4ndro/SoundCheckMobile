@@ -35,6 +35,8 @@ export default function TabsLayout() {
           name={name}
           options={{
             title,
+            // Songs draws its own large title.
+            headerShown: name !== 'index',
             tabBarIcon: ({ color, size }) => (
               <SymbolView name={icon} tintColor={color} size={size} />
             ),
