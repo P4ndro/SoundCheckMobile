@@ -5,9 +5,10 @@ import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from '@/components/icon-button';
+import { ScreenHeader } from '@/components/screen-header';
 import { SegmentedControl } from '@/components/segmented-control';
-import { BandSwitcher } from '@/features/bands/band-switcher';
 import { useBands } from '@/features/bands/bands-context';
+import { SongActions } from '@/features/setlists/song-actions';
 import { useTheme } from '@/theme/theme-context';
 import { radius, space, TOUCH, type } from '@/theme/tokens';
 
@@ -15,7 +16,7 @@ import { Chip } from './components/chip';
 import { RepertoireProgress } from './components/repertoire-progress';
 import { SongRow } from './components/song-row';
 import { useSongs } from './songs-context';
-import { STATUSES, type SongStatus } from './types';
+import { STATUSES, type Song, type SongStatus } from './types';
 
 const STATUS_FILTERS = ['all', ...Object.keys(STATUSES)] as ('all' | SongStatus)[];
 
@@ -33,6 +34,7 @@ function BandSongList() {
   const [status, setStatus] = useState<'all' | SongStatus>('all');
   const [genre, setGenre] = useState<string | null>(null);
   const [showGenres, setShowGenres] = useState(false);
+  const [selected, setSelected] = useState<Song | null>(null);
 
   const genres = [...new Set(songs.map((song) => song.genre))].sort();
   const matching = songs.filter(
@@ -44,18 +46,14 @@ function BandSongList() {
 
   const header = (
     <View style={styles.header}>
-      <BandSwitcher />
-      <View style={styles.titleRow}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
-          Songs
-        </Text>
+      <ScreenHeader title="Songs">
         <IconButton
           primary
           label="Add song"
           icon={{ ios: 'plus', android: 'add' }}
           onPress={() => router.push('/songs/new')}
         />
-      </View>
+      </ScreenHeader>
       <RepertoireProgress songs={songs} />
       <View style={styles.searchRow}>
         <View style={[styles.search, { backgroundColor: theme.surface }]}>
@@ -98,31 +96,43 @@ function BandSongList() {
   );
 
   return (
-    <FlatList
-      data={visible}
-      keyExtractor={(song) => song.id}
-      renderItem={({ item, index }) => (
-        <SongRow song={item} first={index === 0} last={index === visible.length - 1} />
-      )}
-      ListHeaderComponent={header}
-      ListEmptyComponent={
-        <Text style={[styles.empty, { color: theme.muted }]}>No songs match. Try another search or filter.</Text>
-      }
-      contentContainerStyle={[styles.list, { paddingTop: insets.top + space.s }]}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-    />
+    <>
+      <FlatList
+        data={visible}
+        keyExtractor={(song) => song.id}
+        renderItem={({ item, index }) => (
+          <SongRow
+            song={item}
+            first={index === 0}
+            last={index === visible.length - 1}
+            onLongPress={() => setSelected(item)}
+          />
+        )}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          <Text style={[styles.empty, { color: theme.muted }]}>No songs match. Try another search or filter.</Text>
+        }
+        ListFooterComponent={
+          visible.length > 0 ? (
+            <Text style={[styles.hint, { color: theme.muted }]}>Hold a song for options.</Text>
+          ) : undefined
+        }
+        contentContainerStyle={[styles.list, { paddingTop: insets.top + space.s }]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      />
+      {selected && <SongActions key={selected.id} song={selected} onClose={() => setSelected(null)} />}
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   list: { paddingHorizontal: space.l, paddingBottom: space.xl },
   header: { gap: space.l, marginBottom: space.l },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
-  title: { ...type.largeTitle, flex: 1 },
   searchRow: { flexDirection: 'row', gap: space.s },
   search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: TOUCH, borderRadius: radius.m, paddingHorizontal: space.m },
   input: { ...type.body, flex: 1, paddingVertical: space.s },
   genres: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
+  hint: { ...type.caption, textAlign: 'center', marginTop: space.l },
   empty: { ...type.secondary, textAlign: 'center', marginTop: space.xl },
 });

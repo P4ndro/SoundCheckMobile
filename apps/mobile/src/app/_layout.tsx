@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { BandsProvider } from '@/features/bands/bands-context';
+import { SetlistsProvider } from '@/features/setlists/setlists-context';
 import { SongsProvider } from '@/features/songs/songs-context';
 import { AppThemeProvider, useTheme } from '@/theme/theme-context';
 
@@ -32,6 +33,8 @@ function Navigation() {
         <Stack.Screen name="(drawer)" options={{ headerShown: false }} />
         <Stack.Screen name="songs/new" options={{ title: 'New song', presentation: 'modal' }} />
         <Stack.Screen name="songs/edit/[id]" options={{ title: 'Edit song', presentation: 'modal' }} />
+        <Stack.Screen name="setlists/form" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="setlists/add/[id]" options={{ title: 'Add songs', presentation: 'modal' }} />
         <Stack.Screen name="band" options={{ title: 'Band profile' }} />
         <Stack.Screen name="profile" options={{ title: 'Your profile' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
@@ -46,7 +49,9 @@ export default function RootLayout() {
       <AppThemeProvider>
         <BandsProvider>
           <SongsProvider>
-            <Navigation />
+            <SetlistsProvider>
+              <Navigation />
+            </SetlistsProvider>
           </SongsProvider>
         </BandsProvider>
       </AppThemeProvider>

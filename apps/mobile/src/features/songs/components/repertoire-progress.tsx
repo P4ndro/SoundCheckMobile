@@ -4,9 +4,8 @@ import { useTheme } from '@/theme/theme-context';
 import { space, type } from '@/theme/tokens';
 
 import { formatDuration } from '../format';
-import { STATUSES, type Song, type SongStatus } from '../types';
-
-const ORDER: SongStatus[] = ['ready', 'rehearsing', 'idea'];
+import type { Song } from '../types';
+import { ReadinessBar } from './readiness-bar';
 
 export function RepertoireProgress({ songs }: { songs: Song[] }) {
   const { theme } = useTheme();
@@ -18,17 +17,11 @@ export function RepertoireProgress({ songs }: { songs: Song[] }) {
       <Text style={[type.secondary, { color: theme.muted }]}>
         {ready.length} of {songs.length} ready · {formatDuration(readySeconds)} set
       </Text>
-      <View style={styles.bar}>
-        {ORDER.map((status) => {
-          const count = songs.filter((song) => song.status === status).length;
-          return count > 0 && <View key={status} style={{ flex: count, backgroundColor: STATUSES[status].color }} />;
-        })}
-      </View>
+      <ReadinessBar songs={songs} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { gap: space.s },
-  bar: { flexDirection: 'row', height: 4, borderRadius: 2, overflow: 'hidden', gap: 2 },
 });
