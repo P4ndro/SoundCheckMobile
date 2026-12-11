@@ -1,0 +1,5 @@
+{
+  "name": "soundcheck",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"]
+}
