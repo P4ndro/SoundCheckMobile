@@ -12,8 +12,8 @@ export function SongTabs({ parts }: { parts: Part[] }) {
   return (
     <ScrollView contentContainerStyle={styles.content}>
       {parts.length === 0 && <Text style={{ color: theme.muted }}>No tabs yet.</Text>}
-      {parts.map((part) => (
-        <View key={part.member} style={[styles.card, { backgroundColor: theme.surface }]}>
+      {parts.map((part, index) => (
+        <View key={`${part.member}-${index}`} style={[styles.card, { backgroundColor: theme.surface }]}>
           <Text style={[styles.title, { color: theme.text }]}>
             {part.instrument} · {part.member}
           </Text>

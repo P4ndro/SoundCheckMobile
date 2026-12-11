@@ -1,54 +1,60 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { HeaderTextButton } from '@/components/header-text-button';
+import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { Field } from '@/features/songs/components/field';
-import { useTheme } from '@/theme/theme-context';
-import { radius, space, TOUCH, type } from '@/theme/tokens';
+import { space } from '@/theme/tokens';
 
 import { useSetlists } from './setlists-context';
 
 /** Creates a setlist, or renames one when `id` is given. `songId` pre-adds a song to a new one. */
 export function SetlistFormScreen() {
   const { id, songId } = useLocalSearchParams<{ id?: string; songId?: string }>();
-  const { theme } = useTheme();
   const { setlists, createSetlist, renameSetlist } = useSetlists();
-  const [name, setName] = useState(() => setlists.find((item) => item.id === id)?.name ?? '');
+  const [initial] = useState(() => setlists.find((item) => item.id === id)?.name ?? '');
+  const [name, setName] = useState(initial);
   const [error, setError] = useState('');
+  const { cancel, leave } = useDiscardGuard(name !== initial);
 
   const save = () => {
     const trimmed = name.trim();
     if (!trimmed) return setError('Give the setlist a name.');
+    const taken = setlists.some((item) => item.id !== id && item.name.toLowerCase() === trimmed.toLowerCase());
+    if (taken) return setError('You already have a setlist with this name.');
     if (id) renameSetlist(id, trimmed);
     else createSetlist(trimmed, songId ? [songId] : []);
-    router.back();
+    leave();
   };
 
   return (
     <View style={styles.form}>
-      <Stack.Screen options={{ title: id ? 'Rename setlist' : 'New setlist' }} />
+      <Stack.Screen
+        options={{
+          title: id ? 'Rename setlist' : 'New setlist',
+          headerLeft: () => <HeaderTextButton label="Cancel" onPress={cancel} />,
+          headerRight: () => <HeaderTextButton label="Save" onPress={save} bold />,
+        }}
+      />
       <Field
         label="Name"
         value={name}
-        onChangeText={setName}
+        onChangeText={(value) => {
+          setName(value);
+          setError('');
+        }}
         placeholder="Heavy set"
         error={error}
         autoFocus
+        maxLength={40}
         returnKeyType="done"
         onSubmitEditing={save}
       />
-      <Pressable
-        accessibilityRole="button"
-        onPress={save}
-        style={({ pressed }) => [styles.save, { backgroundColor: theme.accent, opacity: pressed ? 0.6 : 1 }]}>
-        <Text style={[styles.saveLabel, { color: theme.onAccent }]}>Save</Text>
-      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  form: { padding: space.l, gap: space.l },
-  save: { minHeight: TOUCH + space.xs, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center' },
-  saveLabel: { ...type.body, fontWeight: '600' },
+  form: { padding: space.l },
 });

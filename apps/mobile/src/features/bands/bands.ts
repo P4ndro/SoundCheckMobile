@@ -10,6 +10,9 @@ export type Band = {
   members: Member[];
 };
 
+/** Picked in turn for new bands, so each one gets its own avatar color. */
+export const BAND_COLORS = ['#9d6bff', '#22c1ff', '#1ed92f', '#ff8a2a', '#ff4d5e', '#ff5ca8'] as const;
+
 // Stands in for the signed-in person until accounts exist.
 export const CURRENT_USER = { name: 'Sandro', instrument: 'Bass' };
 

@@ -1,20 +1,39 @@
 import { createContext, use, useState, type ReactNode } from 'react';
 
-import { SAMPLE_BANDS, type Band } from './bands';
+import { newId } from '@/lib/id';
 
-type BandsState = { bands: Band[]; currentBand: Band; selectBand: (id: string) => void };
+import { BAND_COLORS, CURRENT_USER, SAMPLE_BANDS, type Band } from './bands';
+
+type NewBand = Pick<Band, 'name' | 'genre' | 'city'>;
+
+type BandsState = {
+  bands: Band[];
+  currentBand: Band;
+  selectBand: (id: string) => void;
+  /** Adds the band with the current person as its only member, and switches to it. */
+  createBand: (input: NewBand) => void;
+};
 
 const BandsContext = createContext<BandsState | null>(null);
 
 export function BandsProvider({ children }: { children: ReactNode }) {
+  const [bands, setBands] = useState<[Band, ...Band[]]>(SAMPLE_BANDS);
   const [currentId, setCurrentId] = useState(SAMPLE_BANDS[0].id);
-  const currentBand = SAMPLE_BANDS.find((band) => band.id === currentId) ?? SAMPLE_BANDS[0];
+  const currentBand = bands.find((band) => band.id === currentId) ?? bands[0];
 
-  return (
-    <BandsContext value={{ bands: SAMPLE_BANDS, currentBand, selectBand: setCurrentId }}>
-      {children}
-    </BandsContext>
-  );
+  const createBand = (input: NewBand) => {
+    const band: Band = {
+      ...input,
+      id: newId(),
+      bio: '',
+      color: BAND_COLORS[bands.length % BAND_COLORS.length],
+      members: [CURRENT_USER],
+    };
+    setBands((current) => [...current, band]);
+    setCurrentId(band.id);
+  };
+
+  return <BandsContext value={{ bands, currentBand, selectBand: setCurrentId, createBand }}>{children}</BandsContext>;
 }
 
 export function useBands() {

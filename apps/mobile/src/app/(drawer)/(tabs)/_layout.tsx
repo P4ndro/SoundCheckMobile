@@ -37,8 +37,8 @@ export default function TabsLayout() {
           name={name}
           options={{
             title,
-            // Songs and Setlists draw their own large title.
-            headerShown: name !== 'index' && name !== 'setlists',
+            // Songs, Setlists and Calendar draw their own large title.
+            headerShown: name === 'chat',
             headerLeft: () => <BandSwitcher compact />,
             tabBarIcon: ({ color, size }) => (
               <SymbolView name={icon} tintColor={color} size={size} />

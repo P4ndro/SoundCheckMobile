@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { BandsProvider } from '@/features/bands/bands-context';
+import { CalendarProvider } from '@/features/calendar/calendar-context';
 import { SetlistsProvider } from '@/features/setlists/setlists-context';
 import { SongsProvider } from '@/features/songs/songs-context';
 import { AppThemeProvider, useTheme } from '@/theme/theme-context';
@@ -34,7 +35,11 @@ function Navigation() {
         <Stack.Screen name="songs/new" options={{ title: 'New song', presentation: 'modal' }} />
         <Stack.Screen name="songs/edit/[id]" options={{ title: 'Edit song', presentation: 'modal' }} />
         <Stack.Screen name="setlists/form" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="events/form" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="goals/form" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="goals/[id]" options={{ title: '' }} />
         <Stack.Screen name="setlists/add/[id]" options={{ title: 'Add songs', presentation: 'modal' }} />
+        <Stack.Screen name="bands/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="band" options={{ title: 'Band profile' }} />
         <Stack.Screen name="profile" options={{ title: 'Your profile' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
@@ -50,7 +55,9 @@ export default function RootLayout() {
         <BandsProvider>
           <SongsProvider>
             <SetlistsProvider>
-              <Navigation />
+              <CalendarProvider>
+                <Navigation />
+              </CalendarProvider>
             </SetlistsProvider>
           </SongsProvider>
         </BandsProvider>

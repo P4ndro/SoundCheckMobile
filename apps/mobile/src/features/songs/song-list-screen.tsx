@@ -32,11 +32,13 @@ function BandSongList() {
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<'all' | SongStatus>('all');
-  const [genre, setGenre] = useState<string | null>(null);
+  const [pickedGenre, setGenre] = useState<string | null>(null);
   const [showGenres, setShowGenres] = useState(false);
   const [selected, setSelected] = useState<Song | null>(null);
 
   const genres = [...new Set(songs.map((song) => song.genre))].sort();
+  // The picked genre disappears when its last song is deleted or edited away.
+  const genre = pickedGenre !== null && genres.includes(pickedGenre) ? pickedGenre : null;
   const matching = songs.filter(
     (song) =>
       song.title.toLowerCase().includes(query.trim().toLowerCase()) &&
@@ -54,7 +56,7 @@ function BandSongList() {
           onPress={() => router.push('/songs/new')}
         />
       </ScreenHeader>
-      <RepertoireProgress songs={songs} />
+      {songs.length > 0 && <RepertoireProgress songs={songs} />}
       <View style={styles.searchRow}>
         <View style={[styles.search, { backgroundColor: theme.surface }]}>
           <SymbolView name={{ ios: 'magnifyingglass', android: 'search' }} tintColor={theme.muted} size={18} />
@@ -110,7 +112,9 @@ function BandSongList() {
         )}
         ListHeaderComponent={header}
         ListEmptyComponent={
-          <Text style={[styles.empty, { color: theme.muted }]}>No songs match. Try another search or filter.</Text>
+          <Text style={[styles.empty, { color: theme.muted }]}>
+            {songs.length === 0 ? 'No songs yet. Tap + to add your first.' : 'No songs match. Try another search or filter.'}
+          </Text>
         }
         ListFooterComponent={
           visible.length > 0 ? (
