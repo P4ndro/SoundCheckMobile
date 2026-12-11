@@ -1,9 +1,59 @@
-import { Stack } from 'expo-router';
+import { DarkTheme, enableLegacyHeaderAppearance, Stack, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+
+import { BandsProvider } from '@/features/bands/bands-context';
+import { SongsProvider } from '@/features/songs/songs-context';
+import { AppThemeProvider, useTheme } from '@/theme/theme-context';
+
+// iOS 26+ headers are transparent by default and cover screen content.
+// This keeps them opaque, with content laid out below.
+enableLegacyHeaderAppearance();
+
+function Navigation() {
+  const { theme } = useTheme();
+  const navigationTheme = {
+    ...DarkTheme,
+    colors: {
+      ...DarkTheme.colors,
+      primary: theme.accent,
+      background: theme.background,
+      card: theme.background,
+      text: theme.text,
+      border: theme.border,
+    },
+  };
+
+  return (
+    <ThemeProvider value={navigationTheme}>
+      <StatusBar style="light" />
+      <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
+        <Stack.Screen name="(drawer)" options={{ headerShown: false }} />
+        <Stack.Screen name="songs/new" options={{ title: 'New song', presentation: 'modal' }} />
+        <Stack.Screen name="songs/edit/[id]" options={{ title: 'Edit song', presentation: 'modal' }} />
+        <Stack.Screen name="band" options={{ title: 'Band profile' }} />
+        <Stack.Screen name="profile" options={{ title: 'Your profile' }} />
+        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+      </Stack>
+    </ThemeProvider>
+  );
+}
 
 export default function RootLayout() {
   return (
-    <Stack>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-    </Stack>
+    <GestureHandlerRootView style={styles.root}>
+      <AppThemeProvider>
+        <BandsProvider>
+          <SongsProvider>
+            <Navigation />
+          </SongsProvider>
+        </BandsProvider>
+      </AppThemeProvider>
+    </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+});
