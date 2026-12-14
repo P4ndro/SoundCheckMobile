@@ -24,6 +24,9 @@ const timestamps = {
 
 export const bandRole = pgEnum('band_role', ['owner', 'admin', 'member']);
 export const songStatus = pgEnum('song_status', ['idea', 'rehearsing', 'ready']);
+export const eventKind = pgEnum('event_kind', ['gig', 'rehearsal', 'meeting']);
+export const rsvpStatus = pgEnum('rsvp_status', ['going', 'maybe', 'no']);
+export const goalKind = pgEnum('goal_kind', ['setlist', 'count', 'checklist']);
 
 export const users = pgTable('users', {
   id: uuid().primaryKey().defaultRandom(),
@@ -130,4 +133,133 @@ export const setlistSongs = pgTable(
     uniqueIndex('setlist_songs_position_idx').on(table.setlistId, table.position),
     index('setlist_songs_song_idx').on(table.songId),
   ],
+);
+
+export const events = pgTable(
+  'events',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    bandId: uuid()
+      .notNull()
+      .references(() => bands.id, { onDelete: 'restrict' }),
+    title: varchar({ length: 80 }).notNull(),
+    kind: eventKind().notNull(),
+    startsAt: timestamp({ withTimezone: true }).notNull(),
+    location: varchar({ length: 120 }).notNull().default(''),
+    notes: text().notNull().default(''),
+    setlistId: uuid().references(() => setlists.id, { onDelete: 'set null' }),
+    /** Minutes before the start to remind the band. */
+    reminderMinutes: integer(),
+    createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps,
+    deletedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    index('events_band_updated_idx').on(table.bandId, table.updatedAt),
+    index('events_setlist_idx').on(table.setlistId),
+    check('events_reminder_range', sql`${table.reminderMinutes} is null or ${table.reminderMinutes} between 0 and 10080`),
+  ],
+);
+
+export const eventAttendees = pgTable(
+  'event_attendees',
+  {
+    eventId: uuid()
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: rsvpStatus().notNull(),
+    respondedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.eventId, table.userId] })],
+);
+
+export const goals = pgTable(
+  'goals',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    bandId: uuid()
+      .notNull()
+      .references(() => bands.id, { onDelete: 'restrict' }),
+    title: varchar({ length: 80 }).notNull(),
+    kind: goalKind().notNull(),
+    deadline: timestamp({ withTimezone: true }),
+    /** Setlist goals only. Cleared when that setlist is deleted. */
+    setlistId: uuid().references(() => setlists.id, { onDelete: 'set null' }),
+    /** Counter goals only. */
+    target: integer(),
+    progress: integer(),
+    createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps,
+    deletedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    index('goals_band_updated_idx').on(table.bandId, table.updatedAt),
+    index('goals_setlist_idx').on(table.setlistId),
+    // Each kind uses its own columns and leaves the others empty.
+    check(
+      'goals_body_matches_kind',
+      sql`(${table.kind} = 'setlist' and ${table.target} is null and ${table.progress} is null)
+        or (${table.kind} = 'count' and ${table.setlistId} is null and ${table.target} between 1 and 10000 and ${table.progress} between 0 and 10000)
+        or (${table.kind} = 'checklist' and ${table.setlistId} is null and ${table.target} is null and ${table.progress} is null)`,
+    ),
+  ],
+);
+
+export const goalTasks = pgTable(
+  'goal_tasks',
+  {
+    goalId: uuid()
+      .notNull()
+      .references(() => goals.id, { onDelete: 'cascade' }),
+    // Made on the device, so only unique within one goal.
+    id: uuid().notNull(),
+    title: varchar({ length: 80 }).notNull(),
+    done: boolean().notNull().default(false),
+    position: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.goalId, table.id] }),
+    uniqueIndex('goal_tasks_position_idx').on(table.goalId, table.position),
+  ],
+);
+
+export const messages = pgTable(
+  'messages',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    bandId: uuid()
+      .notNull()
+      .references(() => bands.id, { onDelete: 'restrict' }),
+    authorId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    text: text().notNull(),
+    /** Set when the message is a reminder for the band. */
+    remindAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+    deletedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    // History pages walk newest to oldest, with the id as the tie-break.
+    index('messages_band_created_idx').on(table.bandId, table.createdAt, table.id),
+    index('messages_band_updated_idx').on(table.bandId, table.updatedAt),
+    check('messages_text_length', sql`char_length(${table.text}) <= 4000`),
+  ],
+);
+
+export const messageReminderDone = pgTable(
+  'message_reminder_done',
+  {
+    messageId: uuid()
+      .notNull()
+      .references(() => messages.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    doneAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.messageId, table.userId] })],
 );

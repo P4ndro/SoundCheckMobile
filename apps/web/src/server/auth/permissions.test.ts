@@ -11,17 +11,18 @@ describe('permissions', () => {
   });
 
   it('keeps deleting songs and setlists to owners and admins', () => {
-    for (const permission of ['song:delete', 'setlist:delete'] as const) {
+    for (const permission of ['song:delete', 'setlist:delete', 'event:delete', 'goal:delete', 'message:moderate'] as const) {
       expect(can('owner', permission)).toBe(true);
       expect(can('admin', permission)).toBe(true);
       expect(can('member', permission)).toBe(false);
     }
   });
 
-  it('lets every member read bands and edit setlists', () => {
+  it('lets every member read bands and write setlists, events, goals and messages', () => {
     for (const role of ['owner', 'admin', 'member'] as const) {
-      expect(can(role, 'band:read')).toBe(true);
-      expect(can(role, 'setlist:write')).toBe(true);
+      for (const permission of ['band:read', 'setlist:write', 'event:write', 'goal:write', 'message:write'] as const) {
+        expect(can(role, permission)).toBe(true);
+      }
     }
   });
 });

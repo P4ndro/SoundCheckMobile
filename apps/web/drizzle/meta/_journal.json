@@ -15,6 +15,13 @@
       "when": 1797276636798,
       "tag": "0001_abnormal_red_ghost",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797278104153,
+      "tag": "0002_same_greymalkin",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,16 @@ const RULES = {
   'setlist:read': ['owner', 'admin', 'member'],
   'setlist:write': ['owner', 'admin', 'member'],
   'setlist:delete': ['owner', 'admin'],
+  'event:read': ['owner', 'admin', 'member'],
+  'event:write': ['owner', 'admin', 'member'],
+  'event:delete': ['owner', 'admin'],
+  'goal:read': ['owner', 'admin', 'member'],
+  'goal:write': ['owner', 'admin', 'member'],
+  'goal:delete': ['owner', 'admin'],
+  'message:read': ['owner', 'admin', 'member'],
+  'message:write': ['owner', 'admin', 'member'],
+  // Deleting somebody else's message.
+  'message:moderate': ['owner', 'admin'],
 } as const satisfies Record<string, readonly BandRole[]>;
 
 export type Permission = keyof typeof RULES;
