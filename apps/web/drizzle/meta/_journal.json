@@ -8,6 +8,13 @@
       "when": 1797249981935,
       "tag": "0000_aspiring_zaladane",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797276636798,
+      "tag": "0001_abnormal_red_ghost",
+      "breakpoints": true
     }
   ]
 }
