@@ -5,7 +5,7 @@ import { and, asc, eq, gte, inArray, isNull } from 'drizzle-orm';
 
 import { db } from '@/server/db/client';
 import { uniqueViolation } from '@/server/db/errors';
-import { setlistSongs, setlists, songs } from '@/server/db/schema';
+import { events, goals, setlistSongs, setlists, songs } from '@/server/db/schema';
 import { conflict, invalid } from '@/server/http/errors';
 
 type SetlistRow = typeof setlists.$inferSelect;
@@ -82,6 +82,17 @@ async function assertSongsInBand(bandId: string, songIds: string[]) {
   }
 }
 
+/** A linked setlist must be a live one in this band. Null means no link. */
+export async function assertInBand(bandId: string, setlistId: string | null) {
+  if (!setlistId) return;
+  const [row] = await db
+    .select({ id: setlists.id })
+    .from(setlists)
+    .where(and(eq(setlists.id, setlistId), eq(setlists.bandId, bandId), isNull(setlists.deletedAt)))
+    .limit(1);
+  if (!row) throw invalid([{ path: 'setlistId', message: 'That setlist is not in this band.' }]);
+}
+
 /** A repeated create with the same id returns the first setlist, but only for the same person and band. */
 async function earlierCreate(bandId: string, actorId: string, id: string) {
   const [existing] = await db.select().from(setlists).where(eq(setlists.id, id)).limit(1);
@@ -144,11 +155,22 @@ export async function replaceSongs(bandId: string, setlistId: string, songIds: s
   return find(bandId, setlistId);
 }
 
-/** Soft delete: the row stays so devices that were offline learn about it. */
+/**
+ * Soft delete: the row stays so devices that were offline learn about it. Events and goals that
+ * pointed at the setlist lose the link, and are marked changed, in the same transaction.
+ */
 export async function remove(bandId: string, setlistId: string) {
   if (!(await find(bandId, setlistId))) return undefined;
   const now = new Date();
   await db.batch([
+    db
+      .update(events)
+      .set({ setlistId: null, updatedAt: now })
+      .where(and(eq(events.bandId, bandId), eq(events.setlistId, setlistId))),
+    db
+      .update(goals)
+      .set({ setlistId: null, updatedAt: now })
+      .where(and(eq(goals.bandId, bandId), eq(goals.setlistId, setlistId))),
     db.delete(setlistSongs).where(eq(setlistSongs.setlistId, setlistId)),
     db
       .update(setlists)
