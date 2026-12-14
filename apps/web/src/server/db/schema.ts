@@ -1,5 +1,18 @@
 import { sql } from 'drizzle-orm';
-import { check, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
 
 const timestamps = {
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -75,5 +88,46 @@ export const songs = pgTable(
     check('songs_duration_range', sql`${table.durationSeconds} between 0 and 36000`),
     check('songs_bpm_range', sql`${table.bpm} is null or ${table.bpm} between 10 and 999`),
     check('songs_lyrics_length', sql`char_length(${table.lyrics}) <= 50000`),
+  ],
+);
+
+export const setlists = pgTable(
+  'setlists',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    bandId: uuid()
+      .notNull()
+      .references(() => bands.id, { onDelete: 'restrict' }),
+    name: varchar({ length: 40 }).notNull(),
+    pinned: boolean().notNull().default(false),
+    createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps,
+    deletedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    index('setlists_band_updated_idx').on(table.bandId, table.updatedAt),
+    // One name per band among live setlists, ignoring case.
+    uniqueIndex('setlists_band_name_idx')
+      .on(table.bandId, sql`lower(${table.name})`)
+      .where(sql`${table.deletedAt} is null`),
+  ],
+);
+
+export const setlistSongs = pgTable(
+  'setlist_songs',
+  {
+    setlistId: uuid()
+      .notNull()
+      .references(() => setlists.id, { onDelete: 'cascade' }),
+    songId: uuid()
+      .notNull()
+      .references(() => songs.id, { onDelete: 'cascade' }),
+    /** Playing order, from 0. */
+    position: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.setlistId, table.songId] }),
+    uniqueIndex('setlist_songs_position_idx').on(table.setlistId, table.position),
+    index('setlist_songs_song_idx').on(table.songId),
   ],
 );
