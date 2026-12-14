@@ -1,8 +1,8 @@
 import type { SongDto, SongInput } from '@soundcheck/shared';
-import { and, asc, eq, gte, isNull } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull } from 'drizzle-orm';
 
 import { db } from '@/server/db/client';
-import { songs } from '@/server/db/schema';
+import { setlistSongs, setlists, songs } from '@/server/db/schema';
 import { conflict } from '@/server/http/errors';
 
 type SongRow = typeof songs.$inferSelect;
@@ -82,13 +82,29 @@ export async function update(bandId: string, songId: string, input: SongInput) {
   return row;
 }
 
-/** Soft delete: the row stays so devices that were offline learn about it. */
+/**
+ * Soft delete: the row stays so devices that were offline learn about it. The song also leaves
+ * every setlist, and those setlists are marked changed, all in one transaction.
+ */
 export async function remove(bandId: string, songId: string) {
+  // Checked first, so another band's song id can never reach the statements below.
+  if (!(await find(bandId, songId))) return undefined;
   const now = new Date();
-  const [row] = await db
-    .update(songs)
-    .set({ deletedAt: now, updatedAt: now })
-    .where(and(eq(songs.id, songId), eq(songs.bandId, bandId), isNull(songs.deletedAt)))
-    .returning({ id: songs.id });
-  return row;
+  await db.batch([
+    db
+      .update(setlists)
+      .set({ updatedAt: now })
+      .where(
+        and(
+          eq(setlists.bandId, bandId),
+          inArray(setlists.id, db.select({ id: setlistSongs.setlistId }).from(setlistSongs).where(eq(setlistSongs.songId, songId))),
+        ),
+      ),
+    db.delete(setlistSongs).where(eq(setlistSongs.songId, songId)),
+    db
+      .update(songs)
+      .set({ deletedAt: now, updatedAt: now })
+      .where(and(eq(songs.id, songId), eq(songs.bandId, bandId))),
+  ]);
+  return { id: songId };
 }
