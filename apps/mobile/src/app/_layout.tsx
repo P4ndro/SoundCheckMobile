@@ -76,6 +76,9 @@ function Navigation({ status }: { status: NavigationStatus }) {
           <Stack.Screen name="chat/info" options={{ title: 'Chat info' }} />
           <Stack.Screen name="chat/reminder" options={{ presentation: 'modal' }} />
           <Stack.Screen name="band" options={{ title: 'Band profile' }} />
+          <Stack.Screen name="band-edit" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="member/[userId]" options={{ title: 'Member' }} />
+          <Stack.Screen name="profile-edit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="profile" options={{ title: 'Your profile' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         </Stack.Protected>

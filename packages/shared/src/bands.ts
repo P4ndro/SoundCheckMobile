@@ -13,14 +13,32 @@ export const bandInputSchema = z.strictObject({
 });
 export type BandInput = z.infer<typeof bandInputSchema>;
 
+/** Everything about the band that its owners and admins can change. */
+export const bandUpdateSchema = bandInputSchema.extend({
+  bio: z.string().trim().max(500),
+  color: z.enum(BAND_COLORS),
+});
+export type BandUpdate = z.infer<typeof bandUpdateSchema>;
+
 export type BandSummaryDto = BandInput & {
   id: string;
   bio: string;
   color: string;
+  /** Null until the band has a picture. */
+  avatarUrl: string | null;
   /** The caller's own role in this band. */
   role: BandRole;
 };
 
-export type BandMemberDto = { userId: string; name: string; instrument: string; role: BandRole };
+export type BandMemberDto = {
+  userId: string;
+  name: string;
+  instrument: string;
+  bio: string;
+  avatarUrl: string | null;
+  role: BandRole;
+  /** ISO timestamp. */
+  joinedAt: string;
+};
 
 export type BandDetailDto = BandSummaryDto & { members: BandMemberDto[] };

@@ -45,7 +45,7 @@ export function BandDrawer({ onClose }: { onClose: () => void }) {
                 onClose();
               }}
               style={[styles.row, selected && { backgroundColor: theme.raised }]}>
-              <Avatar name={band.name} color={band.color} />
+              <Avatar name={band.name} color={band.color} uri={band.avatarUrl} />
               <Text numberOfLines={1} style={[styles.name, { color: theme.text }]}>
                 {band.name}
               </Text>

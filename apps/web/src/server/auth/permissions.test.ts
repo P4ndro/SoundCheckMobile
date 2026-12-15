@@ -18,6 +18,12 @@ describe('permissions', () => {
     }
   });
 
+  it('keeps changing the band itself to owners and admins', () => {
+    expect(can('owner', 'band:update')).toBe(true);
+    expect(can('admin', 'band:update')).toBe(true);
+    expect(can('member', 'band:update')).toBe(false);
+  });
+
   it('lets every member read bands and write setlists, events, goals and messages', () => {
     for (const role of ['owner', 'admin', 'member'] as const) {
       for (const permission of ['band:read', 'setlist:write', 'event:write', 'goal:write', 'message:write'] as const) {

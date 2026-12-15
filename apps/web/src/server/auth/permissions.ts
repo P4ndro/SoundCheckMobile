@@ -5,6 +5,7 @@ export type { BandRole };
 /** Who may do what inside a band. Decided here, on the server, and nowhere else. */
 const RULES = {
   'band:read': ['owner', 'admin', 'member'],
+  'band:update': ['owner', 'admin'],
   'song:read': ['owner', 'admin', 'member'],
   'song:write': ['owner', 'admin', 'member'],
   'song:delete': ['owner', 'admin'],

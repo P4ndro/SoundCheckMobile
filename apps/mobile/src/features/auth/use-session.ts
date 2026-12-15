@@ -16,8 +16,26 @@ export function useSaveProfile() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: ProfileInput) => api<ProfileDto>('/me', { method: 'PUT', body: input }),
-    onSuccess: (profile) => queryClient.setQueryData(ME_KEY, profile),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(ME_KEY, profile);
+      // The instrument is copied into each band, so the member lists are out of date.
+      void queryClient.invalidateQueries({ queryKey: ['bands'] });
+    },
   });
+}
+
+/** Sets or removes the person's own picture. The picture goes up as soon as it is chosen. */
+export function useMyAvatar() {
+  const queryClient = useQueryClient();
+  const done = (profile: ProfileDto) => {
+    queryClient.setQueryData(ME_KEY, profile);
+    // Bandmates see the new picture in the member lists.
+    void queryClient.invalidateQueries({ queryKey: ['bands'] });
+  };
+  return {
+    upload: useMutation({ mutationFn: (picture: Blob) => api<ProfileDto>('/me/avatar', { method: 'PUT', body: picture }), onSuccess: done }),
+    remove: useMutation({ mutationFn: () => api<ProfileDto>('/me/avatar', { method: 'DELETE' }), onSuccess: done }),
+  };
 }
 
 export type Session =
