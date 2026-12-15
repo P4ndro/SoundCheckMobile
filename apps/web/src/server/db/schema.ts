@@ -34,6 +34,8 @@ export const users = pgTable('users', {
   authId: text().notNull().unique(),
   name: varchar({ length: 60 }).notNull(),
   instrument: varchar({ length: 40 }).notNull().default(''),
+  /** Set the first time the person confirms their profile. */
+  onboardedAt: timestamp({ withTimezone: true }),
   ...timestamps,
 });
 
