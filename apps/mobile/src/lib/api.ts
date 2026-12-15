@@ -34,7 +34,7 @@ function errorOf(data: unknown): ErrorBody | undefined {
 
 type Options = { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: unknown; signal?: AbortSignal };
 
-/** One call to our API. Resolves with the JSON body, or throws an ApiError. */
+/** One call to our API. A Blob body is sent as it is (pictures); anything else as JSON. Resolves with the JSON answer, or throws an ApiError. */
 export async function api<T>(path: string, { method = 'GET', body, signal }: Options = {}): Promise<T> {
   const token = await getToken();
 
@@ -48,10 +48,10 @@ export async function api<T>(path: string, { method = 'GET', body, signal }: Opt
       method,
       headers: {
         Accept: 'application/json',
-        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(body === undefined ? {} : { 'Content-Type': body instanceof Blob ? body.type : 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
       signal: timeout.signal,
     });
   } catch {

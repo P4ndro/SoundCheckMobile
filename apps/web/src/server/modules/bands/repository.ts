@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
 
-import { BAND_COLORS, type BandDetailDto, type BandInput, type BandMemberDto, type BandSummaryDto } from '@soundcheck/shared';
+import {
+  BAND_COLORS,
+  type BandDetailDto,
+  type BandInput,
+  type BandMemberDto,
+  type BandSummaryDto,
+  type BandUpdate,
+} from '@soundcheck/shared';
 import { and, asc, count, eq, isNull } from 'drizzle-orm';
 
 import { db } from '@/server/db/client';
@@ -10,7 +17,16 @@ type BandRow = typeof bands.$inferSelect;
 type Role = typeof bandMembers.$inferSelect.role;
 
 function toSummary(row: BandRow, role: Role): BandSummaryDto {
-  return { id: row.id, name: row.name, genre: row.genre, city: row.city, bio: row.bio, color: row.color, role };
+  return {
+    id: row.id,
+    name: row.name,
+    genre: row.genre,
+    city: row.city,
+    bio: row.bio,
+    color: row.color,
+    avatarUrl: row.avatarUrl,
+    role,
+  };
 }
 
 export async function listForUser(userId: string): Promise<BandSummaryDto[]> {
@@ -32,12 +48,21 @@ export async function detail(bandId: string, userId: string): Promise<BandDetail
     .limit(1);
   if (!row) return undefined;
 
-  const members: BandMemberDto[] = await db
-    .select({ userId: users.id, name: users.name, instrument: bandMembers.instrument, role: bandMembers.role })
+  const rows = await db
+    .select({
+      userId: users.id,
+      name: users.name,
+      instrument: bandMembers.instrument,
+      bio: users.bio,
+      avatarUrl: users.avatarUrl,
+      role: bandMembers.role,
+      joinedAt: bandMembers.joinedAt,
+    })
     .from(bandMembers)
     .innerJoin(users, eq(users.id, bandMembers.userId))
     .where(eq(bandMembers.bandId, bandId))
     .orderBy(asc(bandMembers.joinedAt));
+  const members: BandMemberDto[] = rows.map((member) => ({ ...member, joinedAt: member.joinedAt.toISOString() }));
   return { ...toSummary(row.band, row.role), members };
 }
 
@@ -56,4 +81,24 @@ export async function create(userId: string, input: BandInput): Promise<BandSumm
   ]);
   if (!band) throw new Error('The band was not created.');
   return toSummary(band, 'owner');
+}
+
+export async function update(bandId: string, input: BandUpdate, role: Role): Promise<BandSummaryDto | undefined> {
+  const [row] = await db
+    .update(bands)
+    .set(input)
+    .where(and(eq(bands.id, bandId), isNull(bands.deletedAt)))
+    .returning();
+  return row ? toSummary(row, role) : undefined;
+}
+
+/** Returns the picture it replaced, so the caller can delete the old file. */
+export async function setAvatar(bandId: string, avatarUrl: string | null, role: Role) {
+  const [previous] = await db.select({ avatarUrl: bands.avatarUrl }).from(bands).where(eq(bands.id, bandId)).limit(1);
+  const [row] = await db
+    .update(bands)
+    .set({ avatarUrl })
+    .where(and(eq(bands.id, bandId), isNull(bands.deletedAt)))
+    .returning();
+  return row ? { band: toSummary(row, role), previousUrl: previous?.avatarUrl ?? null } : undefined;
 }

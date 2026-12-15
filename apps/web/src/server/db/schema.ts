@@ -34,6 +34,9 @@ export const users = pgTable('users', {
   authId: text().notNull().unique(),
   name: varchar({ length: 60 }).notNull(),
   instrument: varchar({ length: 40 }).notNull().default(''),
+  bio: varchar({ length: 300 }).notNull().default(''),
+  /** Public address of the profile picture, or null. */
+  avatarUrl: text(),
   /** Set the first time the person confirms their profile. */
   onboardedAt: timestamp({ withTimezone: true }),
   ...timestamps,
@@ -46,6 +49,8 @@ export const bands = pgTable('bands', {
   city: varchar({ length: 40 }).notNull().default(''),
   bio: varchar({ length: 500 }).notNull().default(''),
   color: varchar({ length: 7 }).notNull(),
+  /** Public address of the band picture, or null. */
+  avatarUrl: text(),
   ...timestamps,
   deletedAt: timestamp({ withTimezone: true }),
 });

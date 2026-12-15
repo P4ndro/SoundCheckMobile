@@ -19,7 +19,7 @@ export function ProfileSetupScreen() {
 
   const submit = () => {
     if (!name.trim()) return setError('Tell your bandmates what to call you.');
-    save.mutate({ name: name.trim(), instrument: instrument.trim() });
+    save.mutate({ name: name.trim(), instrument: instrument.trim(), bio: me.data?.bio ?? '' });
   };
 
   return (

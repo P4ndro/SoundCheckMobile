@@ -22,7 +22,7 @@ export function BandSwitcher({ compact = false }: { compact?: boolean }) {
       // Bubbles up from the tab navigator to the drawer around it.
       onPress={() => navigation.dispatch({ type: 'OPEN_DRAWER' })}
       style={({ pressed }) => [styles.button, compact && styles.compact, { opacity: pressed ? 0.6 : 1 }]}>
-      <Avatar name={currentBand.name} color={currentBand.color} />
+      <Avatar name={currentBand.name} color={currentBand.color} uri={currentBand.avatarUrl} />
       {!compact && (
         <>
           <Text numberOfLines={1} style={[styles.name, { color: theme.text }]}>

@@ -44,7 +44,7 @@ export function ChatInfoScreen() {
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <View style={styles.hero}>
-        <Avatar name={currentBand.name} color={currentBand.color} size={88} />
+        <Avatar name={currentBand.name} color={currentBand.color} uri={currentBand.avatarUrl} size={88} />
         <Text accessibilityRole="header" style={[type.title, { color: theme.text }]}>
           {currentBand.name} chat
         </Text>
@@ -56,13 +56,15 @@ export function ChatInfoScreen() {
       <Section title="Members" count={members.length}>
         <View style={[styles.card, { backgroundColor: theme.surface }]}>
           {members.map((member, index) => (
-            <View
+            <Pressable
               key={member.userId}
+              accessibilityRole="button"
+              onPress={() => router.push({ pathname: '/member/[userId]', params: { userId: member.userId } })}
               style={[styles.row, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }]}>
-              <Avatar name={member.name} color={currentBand.color} />
+              <Avatar name={member.name} color={currentBand.color} uri={member.avatarUrl} />
               <Text style={[type.body, styles.grow, { color: theme.text }]}>{member.name}</Text>
               <Text style={[type.secondary, { color: theme.muted }]}>{member.instrument}</Text>
-            </View>
+            </Pressable>
           ))}
         </View>
       </Section>
