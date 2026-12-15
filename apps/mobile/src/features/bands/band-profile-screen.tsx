@@ -1,17 +1,18 @@
 import { ProfileView } from '@/features/profile/profile-view';
 
-import { useBands } from './bands-context';
+import { useBandMembers, useCurrentBand } from './bands-context';
 
 export function BandProfileScreen() {
-  const { currentBand } = useBands();
+  const band = useCurrentBand();
+  const members = useBandMembers();
   return (
     <ProfileView
-      name={currentBand.name}
-      color={currentBand.color}
-      subtitle={[currentBand.genre, currentBand.city].filter(Boolean).join(' · ')}
-      bio={currentBand.bio}
+      name={band.name}
+      color={band.color}
+      subtitle={[band.genre, band.city].filter(Boolean).join(' · ')}
+      bio={band.bio}
       listTitle="Members"
-      items={currentBand.members.map((member) => ({ label: member.name, value: member.instrument }))}
+      items={members.map((member) => ({ id: member.userId, label: member.name, value: member.instrument }))}
     />
   );
 }

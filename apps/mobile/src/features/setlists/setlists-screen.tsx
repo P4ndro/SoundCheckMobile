@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActionSheet, type SheetAction } from '@/components/action-sheet';
 import { IconButton } from '@/components/icon-button';
+import { ListState } from '@/components/list-state';
 import { ScreenHeader } from '@/components/screen-header';
 import { ReadinessBar } from '@/features/songs/components/readiness-bar';
 import { useSongs } from '@/features/songs/songs-context';
@@ -20,7 +21,7 @@ type Selection = { setlist: Setlist; confirmDelete: boolean };
 export function SetlistsScreen() {
   const { theme } = useTheme();
   const { songs } = useSongs();
-  const { setlists, togglePin, deleteSetlist } = useSetlists();
+  const { setlists, isLoading, error, refetch, togglePin, deleteSetlist } = useSetlists();
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<Selection | null>(null);
   const close = () => setSelected(null);
@@ -124,7 +125,7 @@ export function SetlistsScreen() {
           );
         }}
         ListEmptyComponent={
-          <Text style={[styles.empty, { color: theme.muted }]}>No setlists yet. Tap + to create one.</Text>
+          <ListState isLoading={isLoading} error={error} onRetry={refetch} empty="No setlists yet. Tap + to create one." />
         }
       />
       {selected && (
@@ -146,5 +147,4 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   name: { ...type.body, fontWeight: '700', flex: 1 },
   more: { width: TOUCH, height: TOUCH, marginRight: -space.m, alignItems: 'center', justifyContent: 'center' },
-  empty: { ...type.secondary, textAlign: 'center', marginTop: space.xl },
 });

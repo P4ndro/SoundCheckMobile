@@ -1,5 +1,3 @@
-import * as DocumentPicker from 'expo-document-picker';
-import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
@@ -12,7 +10,7 @@ import { radius, space, TOUCH, type } from '@/theme/tokens';
 
 import { useChat } from './chat-context';
 
-/** Text box with an attach menu (reminder, photo, file) and a send button. */
+/** Text box with an add menu (reminder, for now) and a send button. Photos and files come with file storage. */
 export function Composer() {
   const { theme } = useTheme();
   const { send } = useChat();
@@ -22,29 +20,14 @@ export function Composer() {
 
   const submit = () => {
     if (!canSend) return;
-    send({ text: text.trim() });
+    const body = text.trim();
     setText('');
+    // The message shows at once. If the server refuses it, the text comes back so nothing is lost.
+    send({ text: body }).catch((cause: unknown) => {
+      setText((current) => current || body);
+      Alert.alert('Message not sent', cause instanceof Error ? cause.message : 'Try again.');
+    });
   };
-
-  const pickPhoto = async () => {
-    setAttaching(false);
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
-    const asset = result.assets?.[0];
-    if (result.canceled || !asset) return;
-    send({ text: '', attachment: { kind: 'image', uri: asset.uri, width: asset.width, height: asset.height } });
-  };
-
-  const pickFile = async () => {
-    setAttaching(false);
-    const result = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true });
-    const asset = result.assets?.[0];
-    if (result.canceled || !asset) return;
-    send({ text: '', attachment: { kind: 'file', uri: asset.uri, name: asset.name, size: asset.size ?? null } });
-  };
-
-  // A failed picker should not crash the chat.
-  const safely = (action: () => Promise<void>) => () =>
-    action().catch(() => Alert.alert('Could not attach that', 'Please try again.'));
 
   return (
     <View style={[styles.bar, { borderColor: theme.border, backgroundColor: theme.background }]}>
@@ -86,8 +69,6 @@ export function Composer() {
                 router.push('/chat/reminder');
               },
             },
-            { label: 'Photo', icon: { ios: 'photo', android: 'image' }, onPress: safely(pickPhoto) },
-            { label: 'File', icon: { ios: 'doc', android: 'description' }, onPress: safely(pickFile) },
           ]}
         />
       )}

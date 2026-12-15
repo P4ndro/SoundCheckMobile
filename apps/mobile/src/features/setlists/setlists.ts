@@ -19,9 +19,3 @@ export function setlistSummary(songs: Song[]) {
   if (songs.length === 0) return 'No songs yet';
   return `${songs.length} ${songs.length === 1 ? 'song' : 'songs'} · ${formatDuration(seconds)}`;
 }
-
-export const SAMPLE_SETLISTS: Setlist[] = [
-  { id: 'general', bandId: 'magistros', name: 'General', songIds: ['night-bus', 'low-tide', 'paper-rooms'], pinned: true },
-  { id: 'rehearsal', bandId: 'magistros', name: 'Rehearsal', songIds: ['paper-rooms', 'untitled-riff'], pinned: true },
-  { id: 'heavy', bandId: 'magistros', name: 'Heavy', songIds: ['night-bus', 'low-tide'], pinned: false },
-];

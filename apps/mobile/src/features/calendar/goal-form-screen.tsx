@@ -12,7 +12,7 @@ import { Field } from '@/features/songs/components/field';
 import { useTheme } from '@/theme/theme-context';
 import { radius, space, TOUCH, type } from '@/theme/tokens';
 
-import { useCalendar } from './calendar-context';
+import { useGoals } from './goals-context';
 import { daysFromNow } from './dates';
 import { GOAL_KINDS, type GoalInput, type GoalKind } from './types';
 
@@ -20,7 +20,7 @@ import { GOAL_KINDS, type GoalInput, type GoalKind } from './types';
 export function GoalFormScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { theme } = useTheme();
-  const { goals, addGoal, updateGoal } = useCalendar();
+  const { goals, addGoal, updateGoal } = useGoals();
   const { setlists } = useSetlists();
   const existing = goals.find((goal) => goal.id === id);
 
@@ -32,12 +32,15 @@ export function GoalFormScreen() {
   const [target, setTarget] = useState(String(existing?.kind === 'count' ? existing.target : 8));
   const [deadline, setDeadline] = useState<Date | null>(existing?.deadline ? new Date(existing.deadline) : null);
   const [error, setError] = useState('');
+  const [failure, setFailure] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const draft = JSON.stringify([title, kind, setlistId, target, deadline?.getTime() ?? null]);
   const [initial] = useState(draft);
   const { cancel, leave } = useDiscardGuard(draft !== initial);
 
-  const save = () => {
+  const save = async () => {
+    if (saving) return;
     const trimmed = title.trim();
     const count = Number(target);
     if (!trimmed) return setError('Give the goal a title.');
@@ -51,9 +54,16 @@ export function GoalFormScreen() {
       input = { ...base, kind, target: count, progress: existing?.kind === 'count' ? Math.min(existing.progress, count) : 0 };
     } else input = { ...base, kind: 'checklist', tasks: existing?.kind === 'checklist' ? existing.tasks : [] };
 
-    if (existing) updateGoal(existing.id, input);
-    else addGoal(input);
-    leave();
+    setSaving(true);
+    setFailure('');
+    try {
+      if (existing) await updateGoal(existing.id, input);
+      else await addGoal(input);
+      leave();
+    } catch (cause) {
+      setFailure(cause instanceof Error ? cause.message : 'Could not save the goal.');
+      setSaving(false);
+    }
   };
 
   return (
@@ -66,7 +76,7 @@ export function GoalFormScreen() {
         options={{
           title: existing ? 'Edit goal' : 'New goal',
           headerLeft: () => <HeaderTextButton label="Cancel" onPress={cancel} />,
-          headerRight: () => <HeaderTextButton label="Save" onPress={save} bold />,
+          headerRight: () => <HeaderTextButton label={saving ? 'Saving…' : 'Save'} onPress={() => void save()} bold />,
         }}
       />
       {!existing && (
@@ -132,6 +142,11 @@ export function GoalFormScreen() {
         />
       </View>
       {deadline && <DateTimeField label="Due" mode="date" value={deadline} onChange={setDeadline} />}
+      {failure ? (
+        <Text accessibilityRole="alert" style={{ color: theme.danger }}>
+          {failure}
+        </Text>
+      ) : null}
     </ScrollView>
   );
 }

@@ -2,12 +2,14 @@ import { useState, type ReactElement } from 'react';
 import { FlatList, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ListState } from '@/components/list-state';
 import { useTheme } from '@/theme/theme-context';
 import { space, type } from '@/theme/tokens';
 
 import { AgendaRow } from './agenda-row';
 import { buildAgenda, itemsOnDay } from './agenda';
-import { useCalendar } from './calendar-context';
+import { useEvents } from './events-context';
+import { useGoals } from './goals-context';
 import { useGoalProgress } from './goal-progress';
 import { dayLabel } from './dates';
 import { MonthGrid } from './month-grid';
@@ -15,7 +17,8 @@ import { MonthGrid } from './month-grid';
 /** Month grid with the selected day's events underneath. */
 export function MonthView({ header, onAddEvent }: { header: ReactElement; onAddEvent: (day: Date) => void }) {
   const { theme } = useTheme();
-  const { events, goals } = useCalendar();
+  const { events, isLoading: eventsLoading, error: eventsError, refetch: refetchEvents } = useEvents();
+  const { goals } = useGoals();
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState(() => new Date());
   const [month, setMonth] = useState(() => new Date());
@@ -61,9 +64,13 @@ export function MonthView({ header, onAddEvent }: { header: ReactElement; onAddE
       }
       renderItem={({ item }) => <AgendaRow item={item} />}
       ListEmptyComponent={
-        <Text onPress={() => onAddEvent(selected)} style={[styles.empty, { color: theme.muted }]}>
-          Nothing on this day. <Text style={{ color: theme.accent }}>Add an event</Text>
-        </Text>
+        eventsLoading || eventsError ? (
+          <ListState isLoading={eventsLoading} error={eventsError} onRetry={refetchEvents} empty="" />
+        ) : (
+          <Text onPress={() => onAddEvent(selected)} style={[styles.empty, { color: theme.muted }]}>
+            Nothing on this day. <Text style={{ color: theme.accent }}>Add an event</Text>
+          </Text>
+        )
       }
     />
   );

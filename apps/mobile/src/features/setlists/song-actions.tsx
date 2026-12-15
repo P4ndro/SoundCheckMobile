@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { Alert } from 'react-native';
 
 import { ActionSheet, type SheetAction } from '@/components/action-sheet';
 import { useSongs } from '@/features/songs/songs-context';
@@ -19,8 +20,19 @@ type Props = {
 
 export function SongActions({ song, onClose, initialStep = 'menu', onDeleted }: Props) {
   const { deleteSong } = useSongs();
-  const { setlists, toggleSong, removeSongEverywhere } = useSetlists();
+  const { setlists, toggleSong } = useSetlists();
   const [step, setStep] = useState(initialStep);
+
+  const confirmDelete = async () => {
+    try {
+      await deleteSong(song.id);
+    } catch (cause) {
+      Alert.alert('Could not delete the song', cause instanceof Error ? cause.message : 'Try again.');
+      return;
+    }
+    onClose();
+    onDeleted?.();
+  };
 
   const steps: Record<SongActionStep, { title: string; actions: SheetAction[] }> = {
     menu: {
@@ -58,12 +70,7 @@ export function SongActions({ song, onClose, initialStep = 'menu', onDeleted }: 
           label: 'Delete song',
           icon: { ios: 'trash', android: 'delete' },
           destructive: true,
-          onPress: () => {
-            removeSongEverywhere(song.id);
-            deleteSong(song.id);
-            onClose();
-            onDeleted?.();
-          },
+          onPress: () => void confirmDelete(),
         },
         { label: 'Cancel', icon: { ios: 'xmark', android: 'close' }, onPress: onClose },
       ],

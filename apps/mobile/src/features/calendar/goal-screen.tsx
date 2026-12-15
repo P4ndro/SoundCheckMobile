@@ -9,7 +9,7 @@ import { STATUSES } from '@/features/songs/types';
 import { useTheme } from '@/theme/theme-context';
 import { radius, space, type } from '@/theme/tokens';
 
-import { useCalendar } from './calendar-context';
+import { useGoals } from './goals-context';
 import { deadlineLabel } from './dates';
 import { ChecklistGoalBody, CountGoalBody, SetlistGoalBody } from './goal-bodies';
 import { goalPace, useGoalProgress } from './goal-progress';
@@ -20,7 +20,7 @@ import { GOAL_KINDS } from './types';
 export function GoalScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { theme } = useTheme();
-  const { goals, deleteGoal } = useCalendar();
+  const { goals, deleteGoal } = useGoals();
   const progressOf = useGoalProgress();
   const paceColor = usePaceColor();
   const insets = useSafeAreaInsets();

@@ -1,10 +1,11 @@
-import { router, useNavigation } from 'expo-router';
-import { useLayoutEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
+import { useCallback, useLayoutEffect, useState } from 'react';
+import { AppState, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ActionSheet } from '@/components/action-sheet';
-import { CURRENT_USER } from '@/features/bands/bands';
-import { useBands } from '@/features/bands/bands-context';
+import { ListState } from '@/components/list-state';
+import { useCurrentUser } from '@/features/auth/use-session';
+import { useBandMembers, useCurrentBand } from '@/features/bands/bands-context';
 import { daysBetween, dayLabel } from '@/features/calendar/dates';
 import { useKeyboardLift } from '@/hooks/use-keyboard-lift';
 import { useTheme } from '@/theme/theme-context';
@@ -15,22 +16,39 @@ import { Composer } from './composer';
 import { MessageBubble } from './message-bubble';
 import type { Message } from './types';
 
+/** How often the open chat asks the server for new messages. */
+const POLL_MS = 4_000;
+
 /** Messages from one person within this long count as one run. */
 const RUN_GAP_MS = 5 * 60_000;
 
 export function ChatScreen() {
-  const { currentBand } = useBands();
+  const currentBand = useCurrentBand();
   // Remounting on band change clears any half-typed message.
   return <BandChat key={currentBand.id} />;
 }
 
 function BandChat() {
   const { theme } = useTheme();
-  const { currentBand } = useBands();
-  const { messages, deleteMessage } = useChat();
+  const currentBand = useCurrentBand();
+  const members = useBandMembers();
+  const me = useCurrentUser();
+  const { messages, isLoading, error, refetch, sync, fetchOlder, deleteMessage } = useChat();
   const navigation = useNavigation();
   const { ref, lift, onLayout } = useKeyboardLift();
   const [selected, setSelected] = useState<Message | null>(null);
+
+  // New messages arrive by asking the server often while the chat is open and the app is in front.
+  useFocusEffect(
+    useCallback(() => {
+      const poll = () => {
+        if (AppState.currentState === 'active') sync().catch(() => {});
+      };
+      poll();
+      const timer = setInterval(poll, POLL_MS);
+      return () => clearInterval(timer);
+    }, [sync]),
+  );
 
   // The header names the band's chat, and tapping it opens the chat's info.
   useLayoutEffect(() => {
@@ -46,12 +64,12 @@ function BandChat() {
             {currentBand.name} chat
           </Text>
           <Text style={[type.caption, { color: theme.muted }]}>
-            {currentBand.members.length} {currentBand.members.length === 1 ? 'member' : 'members'} · tap for info
+            {members.length} {members.length === 1 ? 'member' : 'members'} · tap for info
           </Text>
         </Pressable>
       ),
     });
-  }, [navigation, currentBand, theme]);
+  }, [navigation, currentBand, members.length, theme]);
 
   return (
     <View ref={ref} onLayout={onLayout} style={[styles.screen, { paddingBottom: lift }]}>
@@ -63,12 +81,15 @@ function BandChat() {
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
+        // The list is inverted, so its end is the oldest message.
+        onEndReached={() => fetchOlder().catch(() => {})}
+        onEndReachedThreshold={0.5}
         renderItem={({ item, index }) => {
           const older = messages[index + 1];
           const newDay = !older || daysBetween(new Date(older.createdAt), new Date(item.createdAt)) !== 0;
           const startsRun =
             newDay ||
-            older.author !== item.author ||
+            older.authorId !== item.authorId ||
             new Date(item.createdAt).getTime() - new Date(older.createdAt).getTime() > RUN_GAP_MS;
           return (
             <View>
@@ -90,12 +111,18 @@ function BandChat() {
         }}
         ListEmptyComponent={
           // The list is inverted, so this is flipped back to read normally.
-          <View style={styles.empty}>
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>No messages yet</Text>
-            <Text style={[type.secondary, { color: theme.muted, textAlign: 'center' }]}>
-              Say hi to the band, or tap + to set a reminder.
-            </Text>
-          </View>
+          isLoading || error ? (
+            <View style={styles.flipped}>
+              <ListState isLoading={isLoading} error={error} onRetry={refetch} empty="" />
+            </View>
+          ) : (
+            <View style={styles.empty}>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>No messages yet</Text>
+              <Text style={[type.secondary, { color: theme.muted, textAlign: 'center' }]}>
+                Say hi to the band, or tap + to set a reminder.
+              </Text>
+            </View>
+          )
         }
       />
       <Composer />
@@ -105,7 +132,7 @@ function BandChat() {
           title={selected.text || 'Attachment'}
           onClose={() => setSelected(null)}
           actions={
-            selected.author === CURRENT_USER.name
+            selected.authorId === me.id || currentBand.role !== 'member'
               ? [
                   {
                     label: 'Delete message',
@@ -130,6 +157,7 @@ const styles = StyleSheet.create({
   title: { alignItems: 'center' },
   list: { paddingHorizontal: space.m, paddingVertical: space.m },
   day: { alignSelf: 'center', borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: space.xs, marginVertical: space.m },
+  flipped: { transform: [{ scaleY: -1 }] },
   empty: { alignItems: 'center', gap: space.xs, paddingHorizontal: space.xl, paddingVertical: space.xl, transform: [{ scaleY: -1 }] },
   emptyTitle: { ...type.body, fontWeight: '700' },
 });
