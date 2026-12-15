@@ -6,10 +6,12 @@ import { env } from '@/server/env';
 
 // Development data: one person, one band they own. Safe to run again.
 async function seed() {
-  const [existing] = await db.select().from(users).where(eq(users.authId, env.DEV_AUTH_ID)).limit(1);
+  if (env.AUTH_MODE !== 'dev') throw new Error('Seeding needs AUTH_MODE=dev.');
+  const authId = env.DEV_AUTH_ID;
+  const [existing] = await db.select().from(users).where(eq(users.authId, authId)).limit(1);
   const user =
     existing ??
-    (await db.insert(users).values({ authId: env.DEV_AUTH_ID, name: 'Sandro', instrument: 'Bass' }).returning())[0];
+    (await db.insert(users).values({ authId, name: 'Sandro', instrument: 'Bass', onboardedAt: new Date() }).returning())[0];
   if (!user) throw new Error('Could not create the development user.');
 
   const [membership] = await db.select().from(bandMembers).where(eq(bandMembers.userId, user.id)).limit(1);
