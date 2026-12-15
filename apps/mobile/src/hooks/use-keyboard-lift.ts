@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, LayoutAnimation, Platform, type View } from 'react-native';
+import { Keyboard, LayoutAnimation, Platform, type HostInstance } from 'react-native';
 
 /**
  * How far to lift a screen's bottom edge so the keyboard does not cover it.
@@ -7,7 +7,7 @@ import { Keyboard, LayoutAnimation, Platform, type View } from 'react-native';
  * Android resizes the window by itself, so the lift stays 0 there.
  */
 export function useKeyboardLift() {
-  const ref = useRef<View>(null);
+  const ref = useRef<HostInstance>(null);
   const bottom = useRef(0);
   const [lift, setLift] = useState(0);
 

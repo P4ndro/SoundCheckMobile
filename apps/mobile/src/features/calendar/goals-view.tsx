@@ -2,17 +2,18 @@ import type { ReactElement } from 'react';
 import { SectionList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ListState } from '@/components/list-state';
 import { useTheme } from '@/theme/theme-context';
 import { radius, space, type } from '@/theme/tokens';
 
-import { useCalendar } from './calendar-context';
+import { useGoals } from './goals-context';
 import { GoalCard } from './goal-card';
 import { useGoalProgress } from './goal-progress';
 import { GOAL_KINDS } from './types';
 
 export function GoalsView({ header }: { header: ReactElement }) {
   const { theme } = useTheme();
-  const { goals } = useCalendar();
+  const { goals, isLoading, error, refetch } = useGoals();
   const progressOf = useGoalProgress();
   const insets = useSafeAreaInsets();
 
@@ -40,6 +41,9 @@ export function GoalsView({ header }: { header: ReactElement }) {
       )}
       renderItem={({ item }) => <GoalCard goal={item} />}
       ListEmptyComponent={
+        isLoading || error ? (
+          <ListState isLoading={isLoading} error={error} onRetry={refetch} empty="" />
+        ) : (
         <View style={[styles.empty, { backgroundColor: theme.surface }]}>
           <Text style={[styles.emptyTitle, { color: theme.text }]}>Set your first goal</Text>
           {Object.values(GOAL_KINDS).map((kind) => (
@@ -48,6 +52,7 @@ export function GoalsView({ header }: { header: ReactElement }) {
             </Text>
           ))}
         </View>
+        )
       }
     />
   );

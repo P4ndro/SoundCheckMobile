@@ -34,7 +34,7 @@ export function BandDrawer({ onClose }: { onClose: () => void }) {
       <Text style={[styles.heading, { color: theme.muted }]}>Your bands</Text>
       <ScrollView>
         {bands.map((band) => {
-          const selected = band.id === currentBand.id;
+          const selected = band.id === currentBand?.id;
           return (
             <Pressable
               key={band.id}

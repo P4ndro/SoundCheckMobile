@@ -8,7 +8,7 @@ import { formatDay } from '@/features/songs/format';
 import { useTheme } from '@/theme/theme-context';
 import { radius, space, type } from '@/theme/tokens';
 
-import { useCalendar } from './calendar-context';
+import { useGoals } from './goals-context';
 import { deadlineLabel } from './dates';
 import { goalPace, useGoalProgress } from './goal-progress';
 import { PaceBadge, usePaceColor } from './pace-badge';
@@ -17,7 +17,7 @@ import { GOAL_KINDS, type Goal } from './types';
 
 export function GoalCard({ goal }: { goal: Goal }) {
   const { theme } = useTheme();
-  const { setCount } = useCalendar();
+  const { setCount } = useGoals();
   const progress = useGoalProgress()(goal);
   const pace = goalPace(goal, progress);
   const paceColor = usePaceColor();

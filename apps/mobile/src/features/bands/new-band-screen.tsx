@@ -1,30 +1,42 @@
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { HeaderTextButton } from '@/components/header-text-button';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { Field } from '@/features/songs/components/field';
+import { useTheme } from '@/theme/theme-context';
 import { space } from '@/theme/tokens';
 
 import { useBands } from './bands-context';
 
 export function NewBandScreen() {
+  const { theme } = useTheme();
   const { bands, createBand } = useBands();
   const [name, setName] = useState('');
   const [genre, setGenre] = useState('');
   const [city, setCity] = useState('');
   const [error, setError] = useState('');
+  const [failure, setFailure] = useState('');
+  const [saving, setSaving] = useState(false);
   const { cancel, leave } = useDiscardGuard(Boolean(name || genre || city));
 
-  const save = () => {
+  const save = async () => {
+    if (saving) return;
     const trimmed = name.trim();
     if (!trimmed) return setError('Give the band a name.');
     if (bands.some((band) => band.name.toLowerCase() === trimmed.toLowerCase())) {
       return setError('You are already in a band with this name.');
     }
-    createBand({ name: trimmed, genre: genre.trim(), city: city.trim() });
-    leave();
+    setSaving(true);
+    setFailure('');
+    try {
+      await createBand({ name: trimmed, genre: genre.trim(), city: city.trim() });
+      leave();
+    } catch (cause) {
+      setFailure(cause instanceof Error ? cause.message : 'Could not create the band.');
+      setSaving(false);
+    }
   };
 
   return (
@@ -33,7 +45,7 @@ export function NewBandScreen() {
         options={{
           title: 'New band',
           headerLeft: () => <HeaderTextButton label="Cancel" onPress={cancel} />,
-          headerRight: () => <HeaderTextButton label="Create" onPress={save} bold />,
+          headerRight: () => <HeaderTextButton label={saving ? 'Creating…' : 'Create'} onPress={() => void save()} bold />,
         }}
       />
       <Field
@@ -49,6 +61,11 @@ export function NewBandScreen() {
       />
       <Field label="Genre" value={genre} onChangeText={setGenre} placeholder="Rock" maxLength={30} />
       <Field label="City" value={city} onChangeText={setCity} placeholder="Tbilisi" maxLength={40} />
+      {failure ? (
+        <Text accessibilityRole="alert" style={{ color: theme.danger }}>
+          {failure}
+        </Text>
+      ) : null}
     </ScrollView>
   );
 }

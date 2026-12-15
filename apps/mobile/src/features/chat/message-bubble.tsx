@@ -1,7 +1,9 @@
 import { SymbolView } from 'expo-symbols';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { BAND_COLORS, CURRENT_USER } from '@/features/bands/bands';
+import { BAND_COLORS } from '@soundcheck/shared';
+
+import { useCurrentUser } from '@/features/auth/use-session';
 import { dayLabel, timeLabel } from '@/features/calendar/dates';
 import { STATUSES } from '@/features/songs/types';
 import { useTheme } from '@/theme/theme-context';
@@ -34,7 +36,8 @@ type Props = {
 
 export function MessageBubble({ message, showAuthor, startsRun, onLongPress }: Props) {
   const { theme } = useTheme();
-  const mine = message.author === CURRENT_USER.name;
+  const me = useCurrentUser();
+  const mine = message.authorId === me.id;
   const textColor = mine ? theme.onAccent : theme.text;
   const mutedColor = mine ? theme.onAccent : theme.muted;
   const { attachment, reminder } = message;
@@ -83,13 +86,14 @@ type CardProps = { message: Message; textColor: string; mutedColor: string };
 function ReminderCard({ message, textColor, mutedColor }: CardProps) {
   const { theme } = useTheme();
   const { toggleReminderDone } = useChat();
+  const me = useCurrentUser();
   const reminder = message.reminder;
   if (!reminder) return null;
 
-  const done = reminder.doneBy.includes(CURRENT_USER.name);
+  const done = reminder.doneBy.includes(me.id);
   const remindAt = new Date(reminder.remindAt);
   const overdue = remindAt.getTime() < Date.now() && reminder.doneBy.length === 0;
-  const mine = message.author === CURRENT_USER.name;
+  const mine = message.authorId === me.id;
 
   return (
     <View style={styles.reminder}>

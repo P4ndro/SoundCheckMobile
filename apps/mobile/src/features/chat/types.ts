@@ -5,20 +5,23 @@ export type Attachment =
 export type Reminder = {
   /** ISO timestamp. */
   remindAt: string;
-  /** Names of the members who ticked it off. */
+  /** Ids of the members who ticked it off. */
   doneBy: string[];
 };
 
 export type Message = {
   id: string;
   bandId: string;
+  authorId: string;
+  /** The author's name, for display. */
   author: string;
   /** ISO timestamp. */
   createdAt: string;
   text: string;
+  /** Not stored yet: sharing photos and files needs file storage. */
   attachment?: Attachment;
   reminder?: Reminder;
 };
 
 /** What the sender provides; the rest is filled in. */
-export type MessageInput = Pick<Message, 'text' | 'attachment' | 'reminder'>;
+export type MessageInput = { text: string; remindAt?: string | null };

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
-import { useBands } from '@/features/bands/bands-context';
+import { useBandMembers, useCurrentBand } from '@/features/bands/bands-context';
 import { dayLabel, timeLabel } from '@/features/calendar/dates';
 import { useTheme } from '@/theme/theme-context';
 import { radius, space, type } from '@/theme/tokens';
@@ -31,7 +31,8 @@ function Section({ title, count, children }: { title: string; count?: number; ch
 /** Who is in the chat, and everything that was shared in it. */
 export function ChatInfoScreen() {
   const { theme } = useTheme();
-  const { currentBand } = useBands();
+  const currentBand = useCurrentBand();
+  const members = useBandMembers();
   const { messages } = useChat();
   const { width } = useWindowDimensions();
 
@@ -48,15 +49,15 @@ export function ChatInfoScreen() {
           {currentBand.name} chat
         </Text>
         <Text style={[type.secondary, { color: theme.muted }]}>
-          {currentBand.members.length} {currentBand.members.length === 1 ? 'member' : 'members'}
+          {members.length} {members.length === 1 ? 'member' : 'members'}
         </Text>
       </View>
 
-      <Section title="Members" count={currentBand.members.length}>
+      <Section title="Members" count={members.length}>
         <View style={[styles.card, { backgroundColor: theme.surface }]}>
-          {currentBand.members.map((member, index) => (
+          {members.map((member, index) => (
             <View
-              key={member.name}
+              key={member.userId}
               style={[styles.row, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }]}>
               <Avatar name={member.name} color={currentBand.color} />
               <Text style={[type.body, styles.grow, { color: theme.text }]}>{member.name}</Text>

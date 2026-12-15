@@ -10,7 +10,7 @@ type Props = {
   subtitle: string;
   bio: string;
   listTitle: string;
-  items: { label: string; value: string }[];
+  items: { id: string; label: string; value: string }[];
 };
 
 /** Layout shared by people and bands. Holds only public information. */
@@ -30,9 +30,9 @@ export function ProfileView({ name, color, subtitle, bio, listTitle, items }: Pr
       <View style={styles.group}>
         <Text style={[styles.heading, { color: theme.muted }]}>{listTitle}</Text>
         <View style={[styles.card, { backgroundColor: theme.surface }]}>
-          {items.map(({ label, value }, index) => (
+          {items.map(({ id, label, value }, index) => (
             <View
-              key={label}
+              key={id}
               style={[styles.row, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }]}>
               <Text style={[type.body, { color: theme.text }]}>{label}</Text>
               <Text style={[type.body, { color: theme.muted }]}>{value}</Text>

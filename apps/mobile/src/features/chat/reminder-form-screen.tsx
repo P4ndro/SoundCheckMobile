@@ -24,13 +24,23 @@ export function ReminderFormScreen() {
   const [text, setText] = useState('');
   const [remindAt, setRemindAt] = useState(defaultTime);
   const [error, setError] = useState('');
+  const [failure, setFailure] = useState('');
+  const [sending, setSending] = useState(false);
   const { cancel, leave } = useDiscardGuard(text.length > 0);
 
-  const submit = () => {
+  const submit = async () => {
+    if (sending) return;
     const trimmed = text.trim();
     if (!trimmed) return setError('Write what to remind the band about.');
-    send({ text: trimmed, reminder: { remindAt: remindAt.toISOString(), doneBy: [] } });
-    leave();
+    setSending(true);
+    setFailure('');
+    try {
+      await send({ text: trimmed, remindAt: remindAt.toISOString() });
+      leave();
+    } catch (cause) {
+      setFailure(cause instanceof Error ? cause.message : 'Could not send the reminder.');
+      setSending(false);
+    }
   };
 
   return (
@@ -39,7 +49,7 @@ export function ReminderFormScreen() {
         options={{
           title: 'New reminder',
           headerLeft: () => <HeaderTextButton label="Cancel" onPress={cancel} />,
-          headerRight: () => <HeaderTextButton label="Send" onPress={submit} bold />,
+          headerRight: () => <HeaderTextButton label={sending ? 'Sending…' : 'Send'} onPress={() => void submit()} bold />,
         }}
       />
       <Field
@@ -56,6 +66,11 @@ export function ReminderFormScreen() {
         multiline
       />
       <DateTimeField label="Remind at" value={remindAt} onChange={setRemindAt} />
+      {failure ? (
+        <Text accessibilityRole="alert" style={{ color: theme.danger }}>
+          {failure}
+        </Text>
+      ) : null}
       <Text style={[type.caption, { color: theme.muted }]}>
         The reminder shows in the band chat now. Members get a notification at this time once notifications are connected.
       </Text>

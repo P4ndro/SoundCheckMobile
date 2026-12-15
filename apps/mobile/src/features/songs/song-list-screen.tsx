@@ -5,9 +5,10 @@ import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from '@/components/icon-button';
+import { ListState } from '@/components/list-state';
 import { ScreenHeader } from '@/components/screen-header';
 import { SegmentedControl } from '@/components/segmented-control';
-import { useBands } from '@/features/bands/bands-context';
+import { useCurrentBand } from '@/features/bands/bands-context';
 import { SongActions } from '@/features/setlists/song-actions';
 import { useTheme } from '@/theme/theme-context';
 import { radius, space, TOUCH, type } from '@/theme/tokens';
@@ -21,14 +22,14 @@ import { STATUSES, type Song, type SongStatus } from './types';
 const STATUS_FILTERS = ['all', ...Object.keys(STATUSES)] as ('all' | SongStatus)[];
 
 export function SongListScreen() {
-  const { currentBand } = useBands();
+  const currentBand = useCurrentBand();
   // Remounting on band change clears the search and filters.
   return <BandSongList key={currentBand.id} />;
 }
 
 function BandSongList() {
   const { theme } = useTheme();
-  const { songs } = useSongs();
+  const { songs, isLoading, error, refetch } = useSongs();
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<'all' | SongStatus>('all');
@@ -112,9 +113,12 @@ function BandSongList() {
         )}
         ListHeaderComponent={header}
         ListEmptyComponent={
-          <Text style={[styles.empty, { color: theme.muted }]}>
-            {songs.length === 0 ? 'No songs yet. Tap + to add your first.' : 'No songs match. Try another search or filter.'}
-          </Text>
+          <ListState
+            isLoading={isLoading}
+            error={error}
+            onRetry={refetch}
+            empty={songs.length === 0 ? 'No songs yet. Tap + to add your first.' : 'No songs match. Try another search or filter.'}
+          />
         }
         ListFooterComponent={
           visible.length > 0 ? (
@@ -138,5 +142,4 @@ const styles = StyleSheet.create({
   input: { ...type.body, flex: 1, paddingVertical: space.s },
   genres: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   hint: { ...type.caption, textAlign: 'center', marginTop: space.l },
-  empty: { ...type.secondary, textAlign: 'center', marginTop: space.xl },
 });

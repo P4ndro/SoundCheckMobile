@@ -1,44 +1,25 @@
+import type { EventDto, EventInput, EventKind, GoalDto, GoalInput, GoalKind, GoalTaskDto } from '@soundcheck/shared';
 import type { SymbolViewProps } from 'expo-symbols';
 
-export const EVENT_KINDS = {
+export const EVENT_KINDS: Record<EventKind, { label: string; color: string }> = {
   gig: { label: 'Gig', color: '#ff5ca8' },
   rehearsal: { label: 'Rehearsal', color: '#22c1ff' },
   meeting: { label: 'Meeting', color: '#a78bfa' },
-} as const;
-
-export type EventKind = keyof typeof EVENT_KINDS;
-
-export type CalendarEvent = {
-  id: string;
-  bandId: string;
-  title: string;
-  kind: EventKind;
-  /** ISO timestamp. */
-  startsAt: string;
-  location: string;
-  notes: string;
-  setlistId: string | null;
 };
 
-export type EventInput = Omit<CalendarEvent, 'id' | 'bandId'>;
+/** What the API stores for an event, minus the bookkeeping the screens do not need. */
+export type CalendarEvent = Omit<EventDto, 'deletedAt' | 'updatedAt'>;
 
-export type GoalTask = { id: string; title: string; done: boolean };
+export type { EventInput, EventKind };
 
-/** What a goal measures. Setlist goals read song status; the others are updated by hand. */
-type GoalBody =
-  | { kind: 'setlist'; setlistId: string }
-  | { kind: 'count'; target: number; progress: number }
-  | { kind: 'checklist'; tasks: GoalTask[] };
+export type { GoalInput, GoalKind };
 
-export type GoalKind = GoalBody['kind'];
+/** Like Omit, but applied to each member of a union, so the members keep their own fields. */
+type OmitFromEach<T, Keys extends PropertyKey> = T extends unknown ? Omit<T, Keys> : never;
 
-export type GoalInput = {
-  title: string;
-  /** ISO timestamp, or null for an open-ended goal. */
-  deadline: string | null;
-} & GoalBody;
-
-export type Goal = GoalInput & { id: string; bandId: string; createdAt: string };
+/** What the API stores for a goal, minus the bookkeeping the screens do not need. A setlist goal loses its setlist when that setlist is deleted. */
+export type Goal = OmitFromEach<GoalDto, 'deletedAt' | 'updatedAt'>;
+export type GoalTask = GoalTaskDto;
 
 export const GOAL_KINDS: Record<GoalKind, { label: string; hint: string; icon: SymbolViewProps['name'] }> = {
   setlist: {

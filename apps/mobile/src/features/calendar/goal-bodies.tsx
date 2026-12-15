@@ -12,7 +12,7 @@ import { STATUSES } from '@/features/songs/types';
 import { useTheme } from '@/theme/theme-context';
 import { radius, space, TOUCH, type } from '@/theme/tokens';
 
-import { useCalendar } from './calendar-context';
+import { useGoals } from './goals-context';
 import type { Goal } from './types';
 
 type Of<K extends Goal['kind']> = { goal: Extract<Goal, { kind: K }> };
@@ -64,7 +64,7 @@ export function SetlistGoalBody({ goal }: Of<'setlist'>) {
 
 export function CountGoalBody({ goal }: Of<'count'>) {
   const { theme } = useTheme();
-  const { setCount } = useCalendar();
+  const { setCount } = useGoals();
 
   return (
     <View style={[styles.stepper, { backgroundColor: theme.surface }]}>
@@ -89,7 +89,7 @@ export function CountGoalBody({ goal }: Of<'count'>) {
 
 export function ChecklistGoalBody({ goal }: Of<'checklist'>) {
   const { theme } = useTheme();
-  const { toggleTask, addTask, removeTask } = useCalendar();
+  const { toggleTask, addTask, removeTask } = useGoals();
   const [draft, setDraft] = useState('');
 
   const submit = () => {

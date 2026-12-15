@@ -1,10 +1,11 @@
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { HeaderTextButton } from '@/components/header-text-button';
 import { SegmentedControl } from '@/components/segmented-control';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
+import { useTheme } from '@/theme/theme-context';
 import { space } from '@/theme/tokens';
 
 import { Field } from './components/field';
@@ -32,10 +33,13 @@ function toDraft(song: SongInput) {
   };
 }
 
-type Props = { initial?: SongInput; onSave: (input: SongInput) => void };
+type Props = { initial?: SongInput; onSave: (input: SongInput) => Promise<void> };
 
 /** Shared by "New song" and "Edit song". Only the title is required. */
 export function SongForm({ initial = EMPTY, onSave }: Props) {
+  const { theme } = useTheme();
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState('');
   const [start] = useState(() => toDraft(initial));
   const [draft, setDraft] = useState(start);
   const [errors, setErrors] = useState<{ title?: string; length?: string; bpm?: string }>({});
@@ -46,7 +50,8 @@ export function SongForm({ initial = EMPTY, onSave }: Props) {
     setDraft((current) => ({ ...current, [name]: value }));
   };
 
-  const save = () => {
+  const save = async () => {
+    if (saving) return;
     const title = draft.title.trim();
     const durationSeconds = draft.length.trim() ? parseDuration(draft.length) : 0;
     const bpm = draft.bpm.trim();
@@ -58,18 +63,25 @@ export function SongForm({ initial = EMPTY, onSave }: Props) {
     setErrors(nextErrors);
     if (!title || durationSeconds === null || nextErrors.bpm) return;
 
-    onSave({
-      title,
-      genre: draft.genre.trim() || 'Other',
-      status: draft.status,
-      durationSeconds,
-      key: draft.key.trim(),
-      bpm: bpm ? Number(bpm) : null,
-      tuning: draft.tuning.trim() || 'Standard',
-      lyrics: draft.lyrics.trim(),
-      notes: draft.notes.trim(),
-    });
-    leave();
+    setSaving(true);
+    setFailure('');
+    try {
+      await onSave({
+        title,
+        genre: draft.genre.trim() || 'Other',
+        status: draft.status,
+        durationSeconds,
+        key: draft.key.trim(),
+        bpm: bpm ? Number(bpm) : null,
+        tuning: draft.tuning.trim() || 'Standard',
+        lyrics: draft.lyrics.trim(),
+        notes: draft.notes.trim(),
+      });
+      leave();
+    } catch (cause) {
+      setFailure(cause instanceof Error ? cause.message : 'Could not save the song.');
+      setSaving(false);
+    }
   };
 
   return (
@@ -81,7 +93,7 @@ export function SongForm({ initial = EMPTY, onSave }: Props) {
       <Stack.Screen
         options={{
           headerLeft: () => <HeaderTextButton label="Cancel" onPress={cancel} />,
-          headerRight: () => <HeaderTextButton label="Save" onPress={save} bold />,
+          headerRight: () => <HeaderTextButton label={saving ? 'Saving…' : 'Save'} onPress={() => void save()} bold />,
         }}
       />
       <Field
@@ -136,6 +148,11 @@ export function SongForm({ initial = EMPTY, onSave }: Props) {
         textAlignVertical="top"
         style={styles.notes}
       />
+      {failure ? (
+        <Text accessibilityRole="alert" style={{ color: theme.danger }}>
+          {failure}
+        </Text>
+      ) : null}
     </ScrollView>
   );
 }

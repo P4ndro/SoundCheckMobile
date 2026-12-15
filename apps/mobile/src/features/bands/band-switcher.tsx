@@ -6,12 +6,12 @@ import { Avatar } from '@/components/avatar';
 import { useTheme } from '@/theme/theme-context';
 import { space, TOUCH, type } from '@/theme/tokens';
 
-import { useBands } from './bands-context';
+import { useCurrentBand } from './bands-context';
 
 /** Shows the active band and opens the side menu. */
 export function BandSwitcher({ compact = false }: { compact?: boolean }) {
   const { theme } = useTheme();
-  const { currentBand } = useBands();
+  const currentBand = useCurrentBand();
   const navigation = useNavigation();
 
   return (
