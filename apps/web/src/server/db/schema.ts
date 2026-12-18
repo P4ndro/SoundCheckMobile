@@ -1,5 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
+  bigint,
   boolean,
   check,
   index,
@@ -49,6 +51,8 @@ export const bands = pgTable('bands', {
   city: varchar({ length: 40 }).notNull().default(''),
   bio: varchar({ length: 500 }).notNull().default(''),
   color: varchar({ length: 7 }).notNull(),
+  /** The newest chat change number handed out in this band. Each change takes the next one. */
+  chatSeq: bigint({ mode: 'number' }).notNull().default(0),
   /** Public address of the band picture, or null. */
   avatarUrl: text(),
   ...timestamps,
@@ -273,8 +277,12 @@ export const messages = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
     text: text().notNull(),
+    /** This band's chat change number when the message last changed. Devices ask for "everything after N". */
+    seq: bigint({ mode: 'number' }).notNull().default(0),
     /** Set when the message is a reminder for the band. */
     remindAt: timestamp({ withTimezone: true }),
+    /** The message this one answers. A later hard delete of that message would only clear the link. */
+    replyToId: uuid().references((): AnyPgColumn => messages.id, { onDelete: 'set null' }),
     ...timestamps,
     deletedAt: timestamp({ withTimezone: true }),
   },
@@ -282,6 +290,7 @@ export const messages = pgTable(
     // History pages walk newest to oldest, with the id as the tie-break.
     index('messages_band_created_idx').on(table.bandId, table.createdAt, table.id),
     index('messages_band_updated_idx').on(table.bandId, table.updatedAt),
+    index('messages_band_seq_idx').on(table.bandId, table.seq),
     check('messages_text_length', sql`char_length(${table.text}) <= 4000`),
   ],
 );

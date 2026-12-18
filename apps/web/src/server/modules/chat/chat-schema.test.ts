@@ -20,6 +20,12 @@ describe('chat schemas', () => {
     }
   });
 
+  it('may answer another message, by its id', () => {
+    expect(createMessageSchema.parse({ text: 'hi' }).replyToId).toBeNull();
+    expect(createMessageSchema.safeParse({ text: 'hi', replyToId: crypto.randomUUID() }).success).toBe(true);
+    expect(createMessageSchema.safeParse({ text: 'hi', replyToId: 'the last one' }).success).toBe(false);
+  });
+
   it('ticks a reminder with a plain true or false', () => {
     expect(reminderDoneSchema.safeParse({ done: true }).success).toBe(true);
     expect(reminderDoneSchema.safeParse({ done: 'yes' }).success).toBe(false);

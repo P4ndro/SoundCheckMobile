@@ -15,13 +15,17 @@ export type Message = {
   authorId: string;
   /** The author's name, for display. */
   author: string;
+  /** The author's picture, or null for initials. */
+  authorAvatar: string | null;
   /** ISO timestamp. */
   createdAt: string;
   text: string;
+  /** The message this one answers. It may be older than what is loaded. */
+  replyToId: string | null;
   /** Not stored yet: sharing photos and files needs file storage. */
   attachment?: Attachment;
   reminder?: Reminder;
 };
 
 /** What the sender provides; the rest is filled in. */
-export type MessageInput = { text: string; remindAt?: string | null };
+export type MessageInput = { text: string; remindAt?: string | null; replyToId?: string | null };

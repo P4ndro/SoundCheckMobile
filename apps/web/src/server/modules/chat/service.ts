@@ -7,10 +7,10 @@ import { forbidden, notFound } from '@/server/http/errors';
 
 import * as repository from './repository';
 
-export async function listMessages(actor: Actor, bandId: string, query: { updatedSince?: Date; before?: string }) {
+export async function listMessages(actor: Actor, bandId: string, query: { after?: number; before?: string }) {
   await requireBandPermission(actor, bandId, 'message:read');
-  return query.updatedSince
-    ? repository.listChanged(bandId, query.updatedSince)
+  return query.after !== undefined
+    ? repository.listChanged(bandId, query.after)
     : repository.listHistory(bandId, query.before);
 }
 

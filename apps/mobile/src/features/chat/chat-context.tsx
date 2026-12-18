@@ -1,4 +1,4 @@
-import type { MessageDto } from '@soundcheck/shared';
+import type { MessageDto, MessagesPageDto } from '@soundcheck/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, use, useCallback, useRef, type ReactNode } from 'react';
 
@@ -33,11 +33,12 @@ type Cache = {
   messages: MessageDto[];
   /** True when older messages exist on the server. */
   hasMore: boolean;
-  /** The newest change the server has told us about. */
-  cursor: string | null;
+  /** The change number to continue from. Only ever taken from what the server sent, never from our own sends. */
+  cursor: number;
 };
 
-type Page = { messages: MessageDto[]; hasMore: boolean };
+/** Most pages one sync may fetch before it stops and lets the next tick continue. */
+const MAX_SYNC_ROUNDS = 10;
 
 const chatKey = (bandId: string) => ['messages', bandId] as const;
 const messagesPath = (bandId: string) => `/bands/${bandId}/messages`;
@@ -57,10 +58,6 @@ function merge(current: MessageDto[], incoming: MessageDto[]) {
   return [...byId.values()].sort(newestFirst);
 }
 
-function latest(cursor: string | null, messages: MessageDto[]) {
-  return messages.reduce<string | null>((max, { updatedAt }) => (max === null || updatedAt > max ? updatedAt : max), cursor);
-}
-
 export function ChatProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { id: bandId } = useCurrentBand();
@@ -73,8 +70,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const query = useQuery({
     queryKey: key,
     queryFn: async (): Promise<Cache> => {
-      const page = await api<Page>(path);
-      return { messages: merge([], page.messages), hasMore: page.hasMore, cursor: latest(null, page.messages) };
+      const page = await api<MessagesPageDto>(path);
+      return { messages: merge([], page.messages), hasMore: page.hasMore, cursor: page.cursor };
     },
   });
 
@@ -86,34 +83,32 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const refetch = query.refetch;
   const sync = useCallback(async () => {
-    const cache = queryClient.getQueryData<Cache>(chatKey(bandId));
-    if (!cache?.cursor) {
-      await refetch();
-      return;
+    // A long absence can leave many changes, so keep asking until the server says that is all (bounded).
+    for (let round = 0; round < MAX_SYNC_ROUNDS; round++) {
+      const cache = queryClient.getQueryData<Cache>(chatKey(bandId));
+      if (!cache) return void (await refetch());
+      const changed = await api<MessagesPageDto>(`${messagesPath(bandId)}?after=${cache.cursor}`);
+      change((current) => ({
+        ...current,
+        messages: merge(current.messages, changed.messages),
+        cursor: Math.max(current.cursor, changed.cursor),
+      }));
+      if (!changed.hasMore) return;
     }
-    const changed = await api<Page>(`${messagesPath(bandId)}?updatedSince=${encodeURIComponent(cache.cursor)}`);
-    // So much changed that starting over is simpler.
-    if (changed.hasMore) {
-      await refetch();
-      return;
-    }
-    change((current) => ({
-      ...current,
-      messages: merge(current.messages, changed.messages),
-      cursor: latest(current.cursor, changed.messages),
-    }));
   }, [queryClient, change, refetch, bandId]);
 
-  const names = new Map(members.map((member) => [member.userId, member.name]));
+  const people = new Map(members.map((member) => [member.userId, member]));
   const messages = query.data
     ? query.data.messages.map(
         (dto): Message => ({
           id: dto.id,
           bandId: dto.bandId,
           authorId: dto.authorId,
-          author: names.get(dto.authorId) ?? 'Former member',
+          author: people.get(dto.authorId)?.name ?? 'Former member',
+          authorAvatar: people.get(dto.authorId)?.avatarUrl ?? null,
           createdAt: dto.createdAt,
           text: dto.text,
+          replyToId: dto.replyToId,
           ...(dto.reminder && { reminder: dto.reminder }),
         }),
       )
@@ -132,13 +127,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       if (!cache?.hasMore || !oldest || loadingOlder.current) return;
       loadingOlder.current = true;
       try {
-        const page = await api<Page>(`${path}?before=${oldest.id}`);
+        const page = await api<MessagesPageDto>(`${path}?before=${oldest.id}`);
         change((current) => ({ ...current, messages: merge(current.messages, page.messages), hasMore: page.hasMore }));
       } finally {
         loadingOlder.current = false;
       }
     },
-    send: async ({ text, remindAt = null }) => {
+    send: async ({ text, remindAt = null, replyToId = null }) => {
       // The id is made here, so a retried request cannot send the message twice.
       const id = newId();
       const now = new Date().toISOString();
@@ -147,6 +142,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         bandId,
         authorId: me.id,
         text,
+        replyToId,
+        seq: 0,
         createdAt: now,
         updatedAt: now,
         deletedAt: null,
@@ -154,8 +151,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       };
       change((cache) => ({ ...cache, messages: merge(cache.messages, [pending]) }));
       try {
-        const saved = await enqueue(`chat:${bandId}`, () => api<MessageDto>(path, { method: 'POST', body: { id, text, remindAt } }));
-        change((cache) => ({ ...cache, messages: merge(cache.messages, [saved]), cursor: latest(cache.cursor, [saved]) }));
+        const saved = await enqueue(`chat:${bandId}`, () => api<MessageDto>(path, { method: 'POST', body: { id, text, remindAt, replyToId } }));
+        // The cursor stays where it is: our own message is not proof that we have seen everything before it.
+        change((cache) => ({ ...cache, messages: merge(cache.messages, [saved]) }));
       } catch (cause) {
         change((cache) => ({ ...cache, messages: cache.messages.filter((message) => message.id !== id) }));
         throw cause;

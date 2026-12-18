@@ -65,5 +65,5 @@ export function AvatarPicker({ name, color, uri, onUpload, onRemove }: Props) {
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', gap: space.s },
-  busy: { ...StyleSheet.absoluteFillObject, borderRadius: 26, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
+  busy: { ...StyleSheet.absoluteFill, borderRadius: 26, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
 });

@@ -3,6 +3,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BAND_COLORS } from '@soundcheck/shared';
 
+import { Avatar } from '@/components/avatar';
 import { useCurrentUser } from '@/features/auth/use-session';
 import { dayLabel, timeLabel } from '@/features/calendar/dates';
 import { STATUSES } from '@/features/songs/types';
@@ -40,17 +41,34 @@ export function MessageBubble({ message, showAuthor, startsRun, onLongPress }: P
   const mine = message.authorId === me.id;
   const textColor = mine ? theme.onAccent : theme.text;
   const mutedColor = mine ? theme.onAccent : theme.muted;
+  const { messages } = useChat();
   const { attachment, reminder } = message;
+  // The message being answered may be older than what is loaded.
+  const quoted = message.replyToId ? messages.find((candidate) => candidate.id === message.replyToId) : undefined;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityHint="Hold for options"
-      onLongPress={onLongPress}
-      style={[styles.row, mine ? styles.mine : styles.theirs, { marginTop: startsRun ? space.m : space.xs }]}>
+    <View style={[styles.line, mine ? styles.mine : styles.theirs, { marginTop: startsRun ? space.m : space.xs }]}>
+      {!mine && (
+        <View style={styles.avatarSlot}>
+          {showAuthor && <Avatar name={message.author} color={authorColor(message.author)} uri={message.authorAvatar} size={28} />}
+        </View>
+      )}
+    <Pressable accessibilityRole="button" accessibilityHint="Hold for options" onLongPress={onLongPress} style={styles.row}>
       <View style={[styles.bubble, { backgroundColor: mine ? theme.accent : theme.surface }]}>
         {showAuthor && !mine && (
           <Text style={[type.caption, { color: authorColor(message.author), fontWeight: '700' }]}>{message.author}</Text>
+        )}
+        {message.replyToId && (
+          <View style={[styles.quote, { borderColor: mine ? theme.onAccent : theme.accent, backgroundColor: mine ? 'rgba(0,0,0,0.12)' : theme.raised }]}>
+            <Text numberOfLines={1} style={[type.caption, { color: textColor, fontWeight: '700' }]}>
+              {quoted ? quoted.author : 'Earlier message'}
+            </Text>
+            {quoted && (
+              <Text numberOfLines={2} style={[type.caption, { color: mutedColor }]}>
+                {quoted.text}
+              </Text>
+            )}
+          </View>
         )}
         {reminder && <ReminderCard message={message} textColor={textColor} mutedColor={mutedColor} />}
         {attachment?.kind === 'image' && (
@@ -78,6 +96,7 @@ export function MessageBubble({ message, showAuthor, startsRun, onLongPress }: P
         <Text style={[type.caption, styles.time, { color: mutedColor }]}>{timeLabel(new Date(message.createdAt))}</Text>
       </View>
     </Pressable>
+    </View>
   );
 }
 
@@ -126,7 +145,10 @@ function ReminderCard({ message, textColor, mutedColor }: CardProps) {
 }
 
 const styles = StyleSheet.create({
-  row: { maxWidth: '82%' },
+  line: { flexDirection: 'row', alignItems: 'flex-start', maxWidth: '88%' },
+  avatarSlot: { width: 28, marginRight: space.s },
+  row: { flexShrink: 1 },
+  quote: { borderLeftWidth: 3, borderRadius: radius.s, paddingHorizontal: space.s, paddingVertical: space.xs },
   mine: { alignSelf: 'flex-end' },
   theirs: { alignSelf: 'flex-start' },
   bubble: { borderRadius: radius.m, paddingHorizontal: space.m, paddingTop: space.s, paddingBottom: space.xs, gap: space.xs },

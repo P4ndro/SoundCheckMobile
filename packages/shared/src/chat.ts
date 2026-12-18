@@ -6,6 +6,8 @@ export const messageInputSchema = z.strictObject({
   text: z.string().trim().min(1).max(MESSAGE_MAX_LENGTH),
   /** Turns the message into a reminder for the band. */
   remindAt: z.iso.datetime().nullable().default(null),
+  /** The message this one answers, if any. It must be in the same band. */
+  replyToId: z.uuid().nullable().default(null),
 });
 export type MessageInput = z.infer<typeof messageInputSchema>;
 
@@ -21,8 +23,20 @@ export type MessageDto = {
   authorId: string;
   /** Empty once the message is deleted. */
   text: string;
+  /** The message this one answers. May be an older message the device has not loaded. */
+  replyToId: string | null;
+  /** Position of its latest change in the band's chat. Only the server hands these out. */
+  seq: number;
   createdAt: string;
   reminder: { remindAt: string; doneBy: string[] } | null;
   updatedAt: string;
   deletedAt: string | null;
+};
+
+/** A page of messages. `cursor` is what to send as `after` next time to continue from here. */
+export type MessagesPageDto = {
+  messages: MessageDto[];
+  /** More messages exist: older ones for a history page, newer changes for a sync page. */
+  hasMore: boolean;
+  cursor: number;
 };
