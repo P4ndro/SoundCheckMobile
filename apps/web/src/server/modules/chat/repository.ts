@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
-import type { MessageDto, MessageInput } from '@soundcheck/shared';
-import { and, asc, desc, eq, gte, inArray, isNull, lt, or } from 'drizzle-orm';
+import type { MessageDto, MessageInput, MessagesPageDto } from '@soundcheck/shared';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 
 import { db } from '@/server/db/client';
 import { uniqueViolation } from '@/server/db/errors';
-import { messageReminderDone, messages } from '@/server/db/schema';
+import { bands, messageReminderDone, messages } from '@/server/db/schema';
 import { conflict, invalid, notFound } from '@/server/http/errors';
 
 type MessageRow = typeof messages.$inferSelect;
@@ -15,12 +15,28 @@ export const PAGE_SIZE = 500;
 /** Messages per page of history. */
 export const HISTORY_SIZE = 50;
 
+/*
+ * How changes are numbered
+ *
+ * Every change to a message (new, deleted, reminder ticked) takes the next number from its band.
+ * Devices ask for "everything after N", so nothing can be missed or seen twice, whatever the clocks say.
+ *
+ * Each write is ONE statement that bumps the band's counter and writes the message together. The counter
+ * update holds a lock on the band's row until the statement commits, so two writes in the same band take
+ * turns, and numbers become visible in the order they were handed out. A device that has seen number N
+ * has therefore seen everything below N.
+ */
+const nextSeq = (bandId: string) =>
+  sql`next as (update bands set chat_seq = chat_seq + 1 where id = ${bandId}::uuid returning chat_seq)`;
+
 function toDto(row: MessageRow, doneBy: string[]): MessageDto {
   return {
     id: row.id,
     bandId: row.bandId,
     authorId: row.authorId,
     text: row.text,
+    replyToId: row.replyToId,
+    seq: row.seq,
     createdAt: row.createdAt.toISOString(),
     reminder: row.remindAt && !row.deletedAt ? { remindAt: row.remindAt.toISOString(), doneBy } : null,
     updatedAt: row.updatedAt.toISOString(),
@@ -47,31 +63,39 @@ async function withDoneBy(rows: MessageRow[]): Promise<MessageDto[]> {
 const live = (bandId: string, messageId: string) =>
   and(eq(messages.id, messageId), eq(messages.bandId, bandId), isNull(messages.deletedAt));
 
-/** Changes since a time, oldest first, deleted messages included. The bound is inclusive. */
-export async function listChanged(bandId: string, since: Date) {
+async function headSeq(bandId: string) {
+  const [row] = await db.select({ seq: bands.chatSeq }).from(bands).where(eq(bands.id, bandId)).limit(1);
+  return row?.seq ?? 0;
+}
+
+/** Everything that changed after `after`, oldest change first, deleted messages included. */
+export async function listChanged(bandId: string, after: number): Promise<MessagesPageDto> {
   const rows = await db
     .select()
     .from(messages)
-    .where(and(eq(messages.bandId, bandId), gte(messages.updatedAt, since)))
-    .orderBy(asc(messages.updatedAt), asc(messages.id))
+    .where(and(eq(messages.bandId, bandId), gt(messages.seq, after)))
+    .orderBy(asc(messages.seq))
     .limit(PAGE_SIZE + 1);
-  return { messages: await withDoneBy(rows.slice(0, PAGE_SIZE)), hasMore: rows.length > PAGE_SIZE };
+  const page = rows.slice(0, PAGE_SIZE);
+  return { messages: await withDoneBy(page), hasMore: rows.length > PAGE_SIZE, cursor: page.at(-1)?.seq ?? after };
 }
 
 /**
  * One page of history, oldest first, ending just before `beforeId` (or at the newest message).
- * `hasMore` means there are older messages to ask for.
+ * `hasMore` means there are older messages. `cursor` is where to start syncing from afterwards: it is read
+ * before the messages, so a message that arrives in between shows up twice (harmless) instead of never.
  */
-export async function listHistory(bandId: string, beforeId?: string) {
+export async function listHistory(bandId: string, beforeId?: string): Promise<MessagesPageDto> {
+  const cursor = await headSeq(bandId);
   let older;
   if (beforeId) {
-    const [cursor] = await db
+    const [anchor] = await db
       .select({ createdAt: messages.createdAt, id: messages.id })
       .from(messages)
       .where(and(eq(messages.id, beforeId), eq(messages.bandId, bandId)))
       .limit(1);
-    if (!cursor) throw notFound('Message');
-    older = or(lt(messages.createdAt, cursor.createdAt), and(eq(messages.createdAt, cursor.createdAt), lt(messages.id, cursor.id)));
+    if (!anchor) throw notFound('Message');
+    older = or(lt(messages.createdAt, anchor.createdAt), and(eq(messages.createdAt, anchor.createdAt), lt(messages.id, anchor.id)));
   }
   const rows = await db
     .select()
@@ -80,7 +104,7 @@ export async function listHistory(bandId: string, beforeId?: string) {
     .orderBy(desc(messages.createdAt), desc(messages.id))
     .limit(HISTORY_SIZE + 1);
   const page = rows.slice(0, HISTORY_SIZE).reverse();
-  return { messages: await withDoneBy(page), hasMore: rows.length > HISTORY_SIZE };
+  return { messages: await withDoneBy(page), hasMore: rows.length > HISTORY_SIZE, cursor };
 }
 
 export async function find(bandId: string, messageId: string) {
@@ -101,51 +125,62 @@ async function retryOf(bandId: string, authorId: string, messageId: string) {
   return message;
 }
 
+/** A reply may only point at a message of the same band, so one band can never reach into another's. */
+async function requireReplyTarget(bandId: string, replyToId: string) {
+  const [row] = await db
+    .select({ id: messages.id })
+    .from(messages)
+    .where(and(eq(messages.id, replyToId), eq(messages.bandId, bandId)))
+    .limit(1);
+  if (!row) throw invalid([{ path: 'replyToId', message: 'The message you are replying to was not found.' }]);
+}
+
 export async function insert(bandId: string, authorId: string, input: MessageInput, id?: string) {
   const messageId = id ?? randomUUID();
+  if (input.replyToId) await requireReplyTarget(bandId, input.replyToId);
+  // Set here, in whole milliseconds, so the history cursor compares exactly.
+  const now = new Date().toISOString();
   try {
-    const [row] = await db
-      .insert(messages)
-      .values({
-        id: messageId,
-        bandId,
-        authorId,
-        text: input.text,
-        remindAt: input.remindAt ? new Date(input.remindAt) : null,
-        // Set here, in whole milliseconds, so the history cursor compares exactly.
-        createdAt: new Date(),
-      })
-      .returning();
-    if (!row) throw new Error('The message was not created.');
-    return { message: toDto(row, []), created: true };
+    await db.execute(sql`
+      with ${nextSeq(bandId)}
+      insert into messages (id, band_id, author_id, text, remind_at, reply_to_id, created_at, updated_at, seq)
+      select ${messageId}::uuid, ${bandId}::uuid, ${authorId}::uuid, ${input.text}, ${input.remindAt}::timestamptz,
+             ${input.replyToId}::uuid, ${now}::timestamptz, ${now}::timestamptz, chat_seq
+      from next
+    `);
   } catch (error) {
     if (!id || !uniqueViolation(error)) throw error;
     return { message: await retryOf(bandId, authorId, messageId), created: false };
   }
+  const message = await find(bandId, messageId);
+  if (!message) throw new Error('The message was not created.');
+  return { message, created: true };
 }
 
-/** Ticks a reminder off for one person, or takes it back. Marks the message changed for other devices. */
+/** Ticks a reminder off for one person, or takes it back, and numbers the change so other devices see it. */
 export async function setDone(bandId: string, messageId: string, userId: string, done: boolean) {
   const [row] = await db.select({ remindAt: messages.remindAt }).from(messages).where(live(bandId, messageId)).limit(1);
   if (!row) return undefined;
   if (!row.remindAt) throw invalid([{ path: 'done', message: 'This message is not a reminder.' }]);
 
   const tick = done
-    ? db.insert(messageReminderDone).values({ messageId, userId }).onConflictDoNothing()
-    : db
-        .delete(messageReminderDone)
-        .where(and(eq(messageReminderDone.messageId, messageId), eq(messageReminderDone.userId, userId)));
-  await db.batch([tick, db.update(messages).set({ updatedAt: new Date() }).where(eq(messages.id, messageId))]);
+    ? sql`tick as (insert into message_reminder_done (message_id, user_id) values (${messageId}::uuid, ${userId}::uuid) on conflict do nothing)`
+    : sql`tick as (delete from message_reminder_done where message_id = ${messageId}::uuid and user_id = ${userId}::uuid)`;
+  await db.execute(sql`
+    with ${nextSeq(bandId)}, ${tick}
+    update messages set seq = (select chat_seq from next), updated_at = now()
+    where id = ${messageId}::uuid and band_id = ${bandId}::uuid and deleted_at is null
+  `);
   return find(bandId, messageId);
 }
 
 /** Soft delete. The text is wiped, so a deleted message cannot come back through sync. */
 export async function remove(bandId: string, messageId: string) {
-  const now = new Date();
-  const [row] = await db
-    .update(messages)
-    .set({ text: '', deletedAt: now, updatedAt: now })
-    .where(live(bandId, messageId))
-    .returning({ id: messages.id });
-  return row;
+  const result = await db.execute(sql`
+    with ${nextSeq(bandId)}
+    update messages set text = '', deleted_at = now(), updated_at = now(), seq = (select chat_seq from next)
+    where id = ${messageId}::uuid and band_id = ${bandId}::uuid and deleted_at is null
+    returning id
+  `);
+  return result.rows[0];
 }

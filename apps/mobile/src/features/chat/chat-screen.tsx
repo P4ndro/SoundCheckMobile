@@ -37,6 +37,7 @@ function BandChat() {
   const navigation = useNavigation();
   const { ref, lift, onLayout } = useKeyboardLift();
   const [selected, setSelected] = useState<Message | null>(null);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
 
   // New messages arrive by asking the server often while the chat is open and the app is in front.
   useFocusEffect(
@@ -125,27 +126,36 @@ function BandChat() {
           )
         }
       />
-      <Composer />
+      <Composer replyTo={replyTo} onClearReply={() => setReplyTo(null)} />
       {selected && (
         <ActionSheet
           visible
           title={selected.text || 'Attachment'}
           onClose={() => setSelected(null)}
-          actions={
-            selected.authorId === me.id || currentBand.role !== 'member'
+          actions={[
+            {
+              label: 'Reply',
+              icon: { ios: 'arrowshape.turn.up.left', android: 'reply' },
+              onPress: () => {
+                setReplyTo(selected);
+                setSelected(null);
+              },
+            },
+            ...(selected.authorId === me.id || currentBand.role !== 'member'
               ? [
                   {
                     label: 'Delete message',
-                    icon: { ios: 'trash', android: 'delete' },
+                    icon: { ios: 'trash', android: 'delete' } as const,
                     destructive: true,
                     onPress: () => {
                       deleteMessage(selected.id);
+                      if (replyTo?.id === selected.id) setReplyTo(null);
                       setSelected(null);
                     },
                   },
                 ]
-              : [{ label: 'Close', icon: { ios: 'xmark', android: 'close' }, onPress: () => setSelected(null) }]
-          }
+              : []),
+          ]}
         />
       )}
     </View>

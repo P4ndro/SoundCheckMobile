@@ -9,18 +9,18 @@ import { listMessages, sendMessage } from '@/server/modules/chat/service';
 type Params = { bandId: string };
 
 /**
- * With `updatedSince` it returns what changed (deleted messages included), for keeping a device in sync.
- * Otherwise it returns the newest page, or the page just before the message named by `before`.
+ * With `after` (a change number from an earlier page's `cursor`) it returns everything that changed since,
+ * deleted messages included, for keeping a device in sync. Otherwise it returns the newest page, or the page
+ * just before the message named by `before`.
  */
 const querySchema = z
-  .strictObject({ updatedSince: z.iso.datetime().optional(), before: z.uuid().optional() })
-  .refine((query) => !(query.updatedSince && query.before), 'Use either updatedSince or before, not both.');
+  .strictObject({ after: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(), before: z.uuid().optional() })
+  .refine((query) => !(query.after !== undefined && query.before), 'Use either after or before, not both.');
 
 export const GET = route<Params>(async (request, { params }) => {
   const actor = await requireActor();
   const bandId = parseId((await params).bandId, 'Band');
-  const { updatedSince, before } = parseQuery(request.nextUrl.searchParams, querySchema);
-  return Response.json(await listMessages(actor, bandId, { updatedSince: updatedSince ? new Date(updatedSince) : undefined, before }));
+  return Response.json(await listMessages(actor, bandId, parseQuery(request.nextUrl.searchParams, querySchema)));
 });
 
 export const POST = route<Params>(async (request, { params }) => {

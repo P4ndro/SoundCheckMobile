@@ -109,7 +109,7 @@ export function ProfileView({ name, color, avatarUri, badge, facts, bio, bioPlac
 const styles = StyleSheet.create({
   content: { padding: space.l, gap: space.xl },
   hero: { alignItems: 'center', gap: space.s, paddingVertical: space.xl, paddingHorizontal: space.l, borderRadius: radius.m, overflow: 'hidden' },
-  glow: { ...StyleSheet.absoluteFillObject, bottom: undefined, height: 72, opacity: 0.22 },
+  glow: { ...StyleSheet.absoluteFill, bottom: undefined, height: 72, opacity: 0.22 },
   name: { textAlign: 'center' },
   badge: { borderRadius: 999, paddingHorizontal: space.m, paddingVertical: space.xs },
   badgeText: { fontSize: 13, fontWeight: '700', color: '#121214', textTransform: 'capitalize' },

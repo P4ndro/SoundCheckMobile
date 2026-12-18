@@ -1,4 +1,4 @@
-import * as ImageManipulator from 'expo-image-manipulator';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
 const SIZE = 512;
@@ -20,6 +20,6 @@ export async function pickPicture(): Promise<Blob | null> {
   const context = ImageManipulator.manipulate(asset.uri);
   context.resize({ width: SIZE, height: SIZE });
   const rendered = await context.renderAsync();
-  const result = await rendered.saveAsync({ format: ImageManipulator.SaveFormat.JPEG, compress: 0.8 });
+  const result = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
   return (await fetch(result.uri)).blob();
 }
