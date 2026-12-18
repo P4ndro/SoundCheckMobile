@@ -7,6 +7,8 @@ import type { ReactNode } from 'react';
 import { ApiError } from './api';
 
 const DAY = 24 * 60 * 60 * 1000;
+/** Change this whenever the shape of saved data changes, so an old saved copy is dropped instead of misread. */
+const CACHE_VERSION = '2';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,7 +27,7 @@ const persister = createAsyncStoragePersister({ storage: AsyncStorage, key: 'sou
 
 export function QueryProvider({ children }: { children: ReactNode }) {
   return (
-    <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: DAY }}>
+    <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: DAY, buster: CACHE_VERSION }}>
       {children}
     </PersistQueryClientProvider>
   );
