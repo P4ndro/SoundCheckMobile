@@ -22,6 +22,7 @@ export function BandProfileScreen() {
         facts={[band.genre, band.city]}
         bio={band.bio}
         bioPlaceholder={band.role === 'member' ? 'No description yet.' : 'Add a description with Edit.'}
+        action={{ label: 'Invite bandmates', onPress: () => router.push('/invite') }}
         listTitle="Members"
         items={members.map((member) => ({
           id: member.userId,

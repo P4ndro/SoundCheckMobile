@@ -6,6 +6,11 @@ export type { BandRole };
 const RULES = {
   'band:read': ['owner', 'admin', 'member'],
   'band:update': ['owner', 'admin'],
+  // Any member may share the code; only owners and admins may replace it.
+  'invite:read': ['owner', 'admin', 'member'],
+  'invite:create': ['owner', 'admin'],
+  'member:remove': ['owner', 'admin'],
+  'member:role': ['owner'],
   'song:read': ['owner', 'admin', 'member'],
   'song:write': ['owner', 'admin', 'member'],
   'song:delete': ['owner', 'admin'],
@@ -27,3 +32,9 @@ const RULES = {
 export type Permission = keyof typeof RULES;
 
 export const can = (role: BandRole, permission: Permission) => (RULES[permission] as readonly BandRole[]).includes(role);
+
+/** Owners can remove anyone but themselves; admins can remove ordinary members only. Leaving is a separate rule. */
+export function canRemoveMember(actorRole: BandRole, targetRole: BandRole) {
+  if (!can(actorRole, 'member:remove') || targetRole === 'owner') return false;
+  return targetRole === 'member' || actorRole === 'owner';
+}

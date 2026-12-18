@@ -71,6 +71,35 @@ export const bandMembers = pgTable(
   (table) => [primaryKey({ columns: [table.bandId, table.userId] }), index('band_members_user_idx').on(table.userId)],
 );
 
+export const bandInvites = pgTable(
+  'band_invites',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    bandId: uuid()
+      .notNull()
+      .references(() => bands.id, { onDelete: 'cascade' }),
+    /** What people type. Unique across all bands. */
+    code: varchar({ length: 8 }).notNull().unique(),
+    createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    /** Set when a newer code replaced this one. */
+    revokedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('band_invites_band_idx').on(table.bandId)],
+);
+
+/** Counts of attempts per person and purpose in a short window. Old windows are swept away as new ones are written. */
+export const rateLimits = pgTable(
+  'rate_limits',
+  {
+    key: varchar({ length: 100 }).notNull(),
+    windowStart: timestamp({ withTimezone: true }).notNull(),
+    count: integer().notNull().default(0),
+  },
+  (table) => [primaryKey({ columns: [table.key, table.windowStart] }), index('rate_limits_window_idx').on(table.windowStart)],
+);
+
 export const songs = pgTable(
   'songs',
   {
