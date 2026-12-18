@@ -63,6 +63,7 @@ function Navigation({ status }: { status: NavigationStatus }) {
         </Stack.Protected>
         <Stack.Protected guard={status === 'no-band' || status === 'ready'}>
           <Stack.Screen name="bands/new" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="join" options={{ presentation: 'modal' }} />
         </Stack.Protected>
         <Stack.Protected guard={status === 'ready'}>
           <Stack.Screen name="(drawer)" options={{ headerShown: false }} />
@@ -77,6 +78,7 @@ function Navigation({ status }: { status: NavigationStatus }) {
           <Stack.Screen name="chat/reminder" options={{ presentation: 'modal' }} />
           <Stack.Screen name="band" options={{ title: 'Band profile' }} />
           <Stack.Screen name="band-edit" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="invite" options={{ title: 'Invite bandmates' }} />
           <Stack.Screen name="member/[userId]" options={{ title: 'Member' }} />
           <Stack.Screen name="profile-edit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="profile" options={{ title: 'Your profile' }} />

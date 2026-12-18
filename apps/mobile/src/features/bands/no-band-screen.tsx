@@ -8,7 +8,7 @@ import { useSignOut } from '@/features/auth/use-sign-out';
 import { useTheme } from '@/theme/theme-context';
 import { radius, space, type } from '@/theme/tokens';
 
-/** Shown to someone who is in no band yet. The only way forward is to start one. */
+/** Shown to someone who is in no band yet. They either start one or join with a code. */
 export function NoBandScreen() {
   const { theme } = useTheme();
   const signOut = useSignOut();
@@ -23,11 +23,12 @@ export function NoBandScreen() {
           Start your band
         </Text>
         <Text style={[styles.text, { color: theme.muted }]}>
-          Create a band to add songs, plan setlists and gigs, and chat with your bandmates.
+          Create a band, or join one with a code from a bandmate, to share songs, setlists and gigs.
         </Text>
       </View>
       <View style={styles.actions}>
         <Button label="Create a band" onPress={() => router.push('/bands/new')} />
+        <Button label="Join with a code" variant="secondary" onPress={() => router.push('/join')} />
         <Button label="Sign out" variant="secondary" onPress={() => void signOut()} />
       </View>
     </SafeAreaView>

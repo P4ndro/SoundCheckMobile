@@ -64,6 +64,15 @@ export function BandDrawer({ onClose }: { onClose: () => void }) {
           </View>
           <Text style={[styles.name, { color: theme.muted }]}>New band</Text>
         </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => open('/join')}
+          style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.raised }]}>
+          <View style={[styles.add, { borderColor: theme.border }]}>
+            <SymbolView name={{ ios: 'number', android: 'tag' }} tintColor={theme.muted} size={18} />
+          </View>
+          <Text style={[styles.name, { color: theme.muted }]}>Join with a code</Text>
+        </Pressable>
       </ScrollView>
       <View style={[styles.footer, { borderColor: theme.border }]}>
         {link('Band profile', { ios: 'person.3', android: 'groups' }, '/band')}

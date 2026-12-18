@@ -1,7 +1,9 @@
 import { SymbolView } from 'expo-symbols';
+import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
+import { Button } from '@/components/button';
 import { useTheme } from '@/theme/theme-context';
 import { radius, space, TOUCH, type } from '@/theme/tokens';
 
@@ -27,10 +29,14 @@ type Props = {
   items: ProfileItem[];
   /** Shown instead of the list when it is empty. */
   emptyList?: string;
+  /** One main thing to do from this page, like inviting people. */
+  action?: { label: string; onPress: () => void };
+  /** Extra content under the list, like buttons for managing a member. */
+  footer?: ReactNode;
 };
 
 /** Layout shared by people and bands. Holds only public information. */
-export function ProfileView({ name, color, avatarUri, badge, facts, bio, bioPlaceholder, listTitle, items, emptyList }: Props) {
+export function ProfileView({ name, color, avatarUri, badge, facts, bio, bioPlaceholder, listTitle, items, emptyList, action, footer }: Props) {
   const { theme } = useTheme();
   const chips = facts.filter(Boolean);
 
@@ -57,6 +63,8 @@ export function ProfileView({ name, color, avatarUri, badge, facts, bio, bioPlac
           </View>
         )}
       </View>
+
+      {action && <Button label={action.label} onPress={action.onPress} />}
 
       <View style={styles.group}>
         <Text style={[styles.heading, { color: theme.muted }]}>About</Text>
@@ -93,6 +101,7 @@ export function ProfileView({ name, color, avatarUri, badge, facts, bio, bioPlac
           </View>
         )}
       </View>
+      {footer}
     </ScrollView>
   );
 }
