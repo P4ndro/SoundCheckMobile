@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { Appear } from '@/components/appear';
 import { useTheme } from '@/theme/theme-context';
 import { radius, space, TOUCH, type } from '@/theme/tokens';
 
@@ -21,7 +22,11 @@ export function Field({ label, error, style, ...input }: Props) {
         ]}
         {...input}
       />
-      {error && <Text style={[type.caption, { color: theme.danger }]}>{error}</Text>}
+      {error && (
+        <Appear>
+          <Text style={[type.caption, { color: theme.danger }]}>{error}</Text>
+        </Appear>
+      )}
     </View>
   );
 }

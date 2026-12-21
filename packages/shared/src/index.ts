@@ -1,5 +1,6 @@
 export * from './bands';
 export * from './chat';
+export * from './chords';
 export * from './events';
 export * from './favorites';
 export * from './goals';

@@ -1,6 +1,6 @@
 import { router, Stack } from 'expo-router';
 
-import { HeaderTextButton } from '@/components/header-text-button';
+import { HeaderButton } from '@/components/header-button';
 import { ProfileView } from '@/features/profile/profile-view';
 
 import { useBandMembers, useCurrentBand } from './bands-context';
@@ -12,7 +12,7 @@ export function BandProfileScreen() {
   return (
     <>
       {band.role !== 'member' && (
-        <Stack.Screen options={{ headerRight: () => <HeaderTextButton label="Edit" onPress={() => router.push('/band-edit')} /> }} />
+        <Stack.Screen options={{ headerRight: () => <HeaderButton kind="edit" onPress={() => router.push('/band-edit')} /> }} />
       )}
       <ProfileView
         name={band.name}

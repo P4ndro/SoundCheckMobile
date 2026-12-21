@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef } from 'react';
+import { Pressable, StyleSheet, Text, View, type HostInstance } from 'react-native';
 import Animated, { FadeIn, type SharedValue, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 
 import { HeartButton } from '@/components/heart-button';
+import type { Anchor } from '@/components/origin-menu';
 
 import { useTheme } from '@/theme/theme-context';
 import { radius, space, type } from '@/theme/tokens';
@@ -15,7 +17,8 @@ type Props = {
   song: Song;
   first: boolean;
   last: boolean;
-  onLongPress: () => void;
+  /** Called with where the row is on screen, so the menu can grow out of it. */
+  onLongPress: (anchor: Anchor) => void;
   favorite: boolean;
   onToggleFavorite: () => void;
   /** How fast the list is scrolling, in points per frame. The row leans against it a little. */
@@ -30,6 +33,7 @@ const MAX_TILT = 5;
 export function SongRow({ song, first, last, onLongPress, favorite, onToggleFavorite, velocity, fadeIn = false }: Props) {
   const { theme } = useTheme();
   const reduceMotion = useReducedMotion();
+  const row = useRef<HostInstance>(null);
   const tilt = useAnimatedStyle(() => {
     if (!velocity || reduceMotion) return {};
     const degrees = Math.max(-MAX_TILT, Math.min(MAX_TILT, velocity.value * -0.25));
@@ -44,7 +48,8 @@ export function SongRow({ song, first, last, onLongPress, favorite, onToggleFavo
     <Pressable
       accessibilityRole="button"
       accessibilityHint="Hold for options"
-      onLongPress={onLongPress}
+      ref={row}
+      onLongPress={() => row.current?.measureInWindow((x, y, width, height) => onLongPress({ x, y, width, height }))}
       onPress={() => router.push({ pathname: '/songs/[id]', params: { id: song.id } })}
       style={({ pressed }) => [
         { backgroundColor: pressed ? theme.raised : theme.surface },

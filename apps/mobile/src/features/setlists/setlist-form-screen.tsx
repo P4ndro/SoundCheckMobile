@@ -1,12 +1,13 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text } from 'react-native';
 
-import { HeaderTextButton } from '@/components/header-text-button';
+import { Appear } from '@/components/appear';
+import { Button } from '@/components/button';
+import { Island } from '@/components/island';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { Field } from '@/features/songs/components/field';
 import { useTheme } from '@/theme/theme-context';
-import { space } from '@/theme/tokens';
 
 import { useSetlists } from './setlists-context';
 
@@ -41,14 +42,7 @@ export function SetlistFormScreen() {
   };
 
   return (
-    <View style={styles.form}>
-      <Stack.Screen
-        options={{
-          title: id ? 'Rename setlist' : 'New setlist',
-          headerLeft: () => <HeaderTextButton label="Cancel" onPress={cancel} />,
-          headerRight: () => <HeaderTextButton label={saving ? 'Saving…' : 'Save'} onPress={() => void save()} bold />,
-        }}
-      />
+    <Island title={id ? 'Rename setlist' : 'New setlist'} onClose={cancel}>
       <Field
         label="Name"
         value={name}
@@ -64,14 +58,13 @@ export function SetlistFormScreen() {
         onSubmitEditing={() => void save()}
       />
       {failure ? (
-        <Text accessibilityRole="alert" style={{ color: theme.danger }}>
-          {failure}
-        </Text>
+        <Appear>
+          <Text accessibilityRole="alert" style={{ color: theme.danger }}>
+            {failure}
+          </Text>
+        </Appear>
       ) : null}
-    </View>
+      <Button label={id ? 'Rename' : 'Create setlist'} loading={saving} onPress={() => void save()} />
+    </Island>
   );
 }
-
-const styles = StyleSheet.create({
-  form: { padding: space.l, gap: space.l },
-});

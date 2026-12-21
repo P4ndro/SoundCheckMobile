@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { DateTimeField } from '@/components/date-time-field';
-import { HeaderTextButton } from '@/components/header-text-button';
+import { HeaderButton } from '@/components/header-button';
 import { Field } from '@/features/songs/components/field';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { useTheme } from '@/theme/theme-context';
@@ -39,8 +39,8 @@ export function ReminderFormScreen() {
       <Stack.Screen
         options={{
           title: 'New reminder',
-          headerLeft: () => <HeaderTextButton label="Cancel" onPress={cancel} />,
-          headerRight: () => <HeaderTextButton label="Send" onPress={submit} bold />,
+          headerLeft: () => <HeaderButton kind="cancel" onPress={cancel} />,
+          headerRight: () => <HeaderButton kind="confirm" label="Send" onPress={submit} />,
         }}
       />
       <Field

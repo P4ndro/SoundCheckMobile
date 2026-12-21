@@ -87,7 +87,7 @@ export function SongScreen() {
         </View>
       )}
       {section === 'Lyrics' && (
-        <LyricsView lyrics={song.lyrics} stageMode={stageMode} onToggleStageMode={() => setStageMode(!stageMode)} />
+        <LyricsView lyrics={song.lyrics} songKey={song.key} stageMode={stageMode} onToggleStageMode={() => setStageMode(!stageMode)} />
       )}
       {section === 'Details' && <SongDetails song={song} />}
       {section === 'Tabs' && <SongTabs parts={song.parts} />}

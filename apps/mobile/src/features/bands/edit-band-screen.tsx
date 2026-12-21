@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AvatarPicker } from '@/components/avatar-picker';
-import { HeaderTextButton } from '@/components/header-text-button';
+import { HeaderButton } from '@/components/header-button';
 import { Field } from '@/features/songs/components/field';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { useTheme } from '@/theme/theme-context';
@@ -44,8 +44,8 @@ export function EditBandScreen() {
       <Stack.Screen
         options={{
           title: 'Edit band',
-          headerLeft: () => <HeaderTextButton label="Cancel" onPress={cancel} />,
-          headerRight: () => <HeaderTextButton label={save.isPending ? 'Saving…' : 'Save'} onPress={() => void submit()} bold />,
+          headerLeft: () => <HeaderButton kind="cancel" onPress={cancel} />,
+          headerRight: () => <HeaderButton kind="confirm" busy={save.isPending} onPress={() => void submit()} />,
         }}
       />
       <AvatarPicker name={name} color={color} uri={band.avatarUrl} onUpload={uploadAvatar.mutateAsync} onRemove={removeAvatar.mutateAsync} />

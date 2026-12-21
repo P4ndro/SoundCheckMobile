@@ -3,8 +3,9 @@ import type { RsvpStatus } from '@soundcheck/shared';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Appear } from '@/components/appear';
 import { DateTimeField } from '@/components/date-time-field';
-import { HeaderTextButton } from '@/components/header-text-button';
+import { HeaderButton } from '@/components/header-button';
 import { HoldToConfirm } from '@/components/hold-to-confirm';
 import { useCurrentUser } from '@/features/auth/use-session';
 import { useBandMembers } from '@/features/bands/bands-context';
@@ -104,8 +105,8 @@ export function EventFormScreen() {
       <Stack.Screen
         options={{
           title: existing ? 'Edit event' : 'New event',
-          headerLeft: () => <HeaderTextButton label="Cancel" onPress={cancel} />,
-          headerRight: () => <HeaderTextButton label={saving ? 'Saving…' : 'Save'} onPress={() => void save()} bold />,
+          headerLeft: () => <HeaderButton kind="cancel" onPress={cancel} />,
+          headerRight: () => <HeaderButton kind="confirm" busy={saving} onPress={() => void save()} />,
         }}
       />
       <Field
@@ -181,9 +182,11 @@ export function EventFormScreen() {
         </View>
       )}
       {failure ? (
-        <Text accessibilityRole="alert" style={{ color: theme.danger }}>
-          {failure}
-        </Text>
+        <Appear>
+          <Text accessibilityRole="alert" style={{ color: theme.danger }}>
+            {failure}
+          </Text>
+        </Appear>
       ) : null}
       {existing && <HoldToConfirm label="Delete event" onConfirm={() => void remove()} />}
     </ScrollView>
