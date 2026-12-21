@@ -2,7 +2,15 @@ import type { NextRequest } from 'next/server';
 import { ZodError } from 'zod';
 
 import { ApiError } from './errors';
+import { rateLimit } from './rate-limit';
 import { formatIssues } from './validate';
+
+/** Changes allowed per client address each minute. Generous, because a band shares one rehearsal-room network. */
+const WRITES_PER_MINUTE = 120;
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** The caller's address. Vercel sets this header itself, so a client cannot choose it. */
+const clientAddress = (request: NextRequest) => request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
 
 type Handler<Params> = (request: NextRequest, context: { params: Promise<Params> }) => Promise<Response>;
 
@@ -15,6 +23,8 @@ export function route<Params>(handler: Handler<Params>): Handler<Params> {
     let response: Response;
     let requestId: string | undefined;
     try {
+      // Reads are never counted, so chat sync stays fast. Every change is, before it reaches any module.
+      if (!SAFE_METHODS.has(request.method)) await rateLimit(`write:${clientAddress(request)}`, WRITES_PER_MINUTE, 60);
       response = await handler(request, context);
     } catch (error) {
       requestId = crypto.randomUUID();

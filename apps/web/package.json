@@ -9,10 +9,12 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:integration": "vitest run src/server/permissions.integration.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx --env-file=.env scripts/seed.ts",
     "db:seed-songs": "tsx --env-file=.env scripts/seed-songs.ts",
+    "db:seed-demo": "tsx --env-file=.env scripts/seed-demo.ts",
     "db:backfill-chat-seq": "tsx --env-file=.env scripts/backfill-chat-seq.ts"
   },
   "dependencies": {

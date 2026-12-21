@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, ReduceMotion, SlideInDown } from 'react-native-reanimated';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, ReduceMotion, SlideInDown, useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme/theme-context';
@@ -18,15 +18,19 @@ type Props = { title: string; onClose: () => void; children: ReactNode };
 export function Island({ title, onClose, children }: Props) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  // Reads the keyboard on the UI thread, so the card follows it from the first frame. KeyboardAvoidingView
+  // measures once, while the modal is still opening, and lands under the keyboard until the next event.
+  const keyboard = useAnimatedKeyboard();
+  const lift = useAnimatedStyle(() => ({ paddingBottom: Math.max(keyboard.height.value, insets.bottom, space.m) }));
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
+    <Animated.View style={[styles.fill, lift]}>
       <Animated.View entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)} style={[StyleSheet.absoluteFill, styles.backdrop]}>
         <Pressable accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
       <Animated.View
         entering={SlideInDown.springify().damping(20).stiffness(220).reduceMotion(ReduceMotion.System)}
-        style={[styles.slot, { paddingBottom: Math.max(insets.bottom, space.m) }]}>
+        style={styles.slot}>
         <Glass style={[styles.card, { borderColor: theme.border }]}>
           <View style={styles.header}>
             <Text accessibilityRole="header" style={[type.body, styles.title, { color: theme.text }]}>
@@ -37,7 +41,7 @@ export function Island({ title, onClose, children }: Props) {
           <View style={styles.body}>{children}</View>
         </Glass>
       </Animated.View>
-    </KeyboardAvoidingView>
+    </Animated.View>
   );
 }
 

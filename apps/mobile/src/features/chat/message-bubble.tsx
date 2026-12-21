@@ -16,6 +16,7 @@ import { useTheme } from '@/theme/theme-context';
 import { radius, space, TOUCH, type } from '@/theme/tokens';
 
 import { useChat } from './chat-context';
+import { PollCard } from './poll-card';
 import type { Message } from './types';
 
 const MAX_IMAGE_WIDTH = 240;
@@ -51,7 +52,7 @@ export function MessageBubble({ message, showAuthor, startsRun, onLongPress }: P
   const textColor = mine ? theme.onAccent : theme.text;
   const mutedColor = mine ? theme.onAccent : theme.muted;
   const { messages, toggleHeart, resend, discard } = useChat();
-  const { attachment, reminder } = message;
+  const { attachment, reminder, poll } = message;
   const bubble = useRef<HostInstance>(null);
   const lastTap = useRef(0);
   const hearted = message.hearts.includes(me.id);
@@ -117,6 +118,7 @@ export function MessageBubble({ message, showAuthor, startsRun, onLongPress }: P
           </View>
         )}
         {!reminder && message.text.length > 0 && <Text style={[type.body, { color: textColor }]}>{message.text}</Text>}
+        {poll && <PollCard message={{ ...message, poll }} textColor={textColor} mutedColor={mutedColor} mine={mine} />}
         <View style={styles.footer}>
           {message.hearts.length > 0 && (
             <Animated.View entering={ZoomIn.duration(180)} style={styles.hearts}>

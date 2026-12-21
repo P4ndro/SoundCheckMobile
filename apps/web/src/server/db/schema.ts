@@ -326,6 +326,46 @@ export const messageHearts = pgTable(
   },
   (table) => [primaryKey({ columns: [table.messageId, table.userId] })],
 );
+
+/** A message that is a poll has one row here. The message text is the question. */
+export const messagePolls = pgTable('message_polls', {
+  messageId: uuid()
+    .primaryKey()
+    .references(() => messages.id, { onDelete: 'cascade' }),
+  multiple: boolean().notNull().default(false),
+});
+
+export const pollOptions = pgTable(
+  'poll_options',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    messageId: uuid()
+      .notNull()
+      .references(() => messages.id, { onDelete: 'cascade' }),
+    /** Display order, from 0. */
+    position: integer().notNull(),
+    label: varchar({ length: 60 }).notNull(),
+  },
+  (table) => [uniqueIndex('poll_options_position_idx').on(table.messageId, table.position)],
+);
+
+export const pollVotes = pgTable(
+  'poll_votes',
+  {
+    optionId: uuid()
+      .notNull()
+      .references(() => pollOptions.id, { onDelete: 'cascade' }),
+    messageId: uuid()
+      .notNull()
+      .references(() => messages.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.optionId, table.userId] }), index('poll_votes_message_idx').on(table.messageId)],
+);
+
 export const messageReminderDone = pgTable(
   'message_reminder_done',
   {

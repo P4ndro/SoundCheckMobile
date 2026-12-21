@@ -6,6 +6,7 @@ import { useCurrentUser } from '@/features/auth/use-session';
 import { useEvents } from '@/features/calendar/events-context';
 import { timeLabel } from '@/features/calendar/dates';
 import { useChat } from '@/features/chat/chat-context';
+import { usePreferences } from '@/lib/preferences';
 
 /** The phone allows about 64 pending notifications, so only the soonest are scheduled. */
 const MAX_SCHEDULED = 50;
@@ -27,24 +28,25 @@ export function ReminderSync() {
   const { events } = useEvents();
   const { messages } = useChat();
   const me = useCurrentUser();
+  const { eventReminders, chatReminders } = usePreferences().preferences;
 
   const reminders = useMemo(() => {
     const now = Date.now();
     const list: Reminder[] = [];
     for (const event of events) {
-      if (event.reminderMinutes === null) continue;
+      if (!eventReminders || event.reminderMinutes === null) continue;
       const start = new Date(event.startsAt);
       const at = start.getTime() - event.reminderMinutes * 60_000;
       if (at > now) list.push({ id: `event:${event.id}`, title: event.title, body: `Starts at ${timeLabel(start)}${event.location ? ` · ${event.location}` : ''}`, at });
     }
-    for (const message of messages) {
+    for (const message of chatReminders ? messages : []) {
       const reminder = message.reminder;
       if (!reminder || reminder.doneBy.includes(me.id)) continue;
       const at = new Date(reminder.remindAt).getTime();
       if (at > now) list.push({ id: `message:${message.id}`, title: 'Reminder', body: message.text, at });
     }
     return list.sort((a, b) => a.at - b.at).slice(0, MAX_SCHEDULED);
-  }, [events, messages, me.id]);
+  }, [events, messages, me.id, eventReminders, chatReminders]);
 
   // A plain string, so the effect runs only when something that matters changed.
   const signature = JSON.stringify(reminders);

@@ -57,6 +57,13 @@
       "when": 1797865644471,
       "tag": "0007_whole_blonde_phantom",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797868397490,
+      "tag": "0008_white_swordsman",
+      "breakpoints": true
     }
   ]
 }

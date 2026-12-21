@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { IconButton } from '@/components/icon-button';
 import { haptic } from '@/lib/haptics';
+import { usePreferences } from '@/lib/preferences';
 import { useTheme } from '@/theme/theme-context';
 import { space, TOUCH, type } from '@/theme/tokens';
 
@@ -25,7 +26,8 @@ type Props = { lyrics: string; /** The song's own key, shown moved along with th
 
 export function LyricsView({ lyrics, songKey, stageMode, onToggleStageMode }: Props) {
   const { theme } = useTheme();
-  const [showChords, setShowChords] = useState(true);
+  const { chordsByDefault } = usePreferences().preferences;
+  const [showChords, setShowChords] = useState(chordsByDefault);
   const [speed, setSpeed] = useState(1);
   const [shift, setShift] = useState(0);
   const { playing, setPlaying, scrollProps } = useAutoScroll(SPEEDS[speed]);

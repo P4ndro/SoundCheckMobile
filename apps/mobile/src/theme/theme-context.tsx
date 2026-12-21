@@ -1,4 +1,6 @@
-import { createContext, use, useState, type ReactNode } from 'react';
+import { createContext, use, type ReactNode } from 'react';
+
+import { usePreferences } from '@/lib/preferences';
 
 import { THEMES, type Theme, type ThemeId } from './themes';
 
@@ -6,11 +8,12 @@ type ThemeState = { theme: Theme; themeId: ThemeId; setThemeId: (id: ThemeId) =>
 
 const ThemeContext = createContext<ThemeState | null>(null);
 
-// The choice lives in memory for now; persist it once AsyncStorage is added.
+/** The chosen theme is one of the saved preferences, so it survives closing the app. */
 export function AppThemeProvider({ children }: { children: ReactNode }) {
-  const [themeId, setThemeId] = useState<ThemeId>('violet');
+  const { preferences, set } = usePreferences();
+  const themeId = preferences.themeId;
   return (
-    <ThemeContext value={{ theme: THEMES[themeId], themeId, setThemeId }}>{children}</ThemeContext>
+    <ThemeContext value={{ theme: THEMES[themeId], themeId, setThemeId: (id) => set('themeId', id) }}>{children}</ThemeContext>
   );
 }
 

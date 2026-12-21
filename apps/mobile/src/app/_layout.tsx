@@ -18,6 +18,8 @@ import { SongsProvider } from '@/features/songs/songs-context';
 import { setTokenGetter } from '@/lib/api';
 import { config } from '@/lib/config';
 import { QueryProvider } from '@/lib/query-client';
+import { withMonitoring } from '@/lib/monitoring';
+import { PreferencesProvider } from '@/lib/preferences';
 import { AppThemeProvider, useTheme } from '@/theme/theme-context';
 
 // iOS 26+ headers are transparent by default and cover screen content.
@@ -77,6 +79,7 @@ function Navigation({ status }: { status: NavigationStatus }) {
           <Stack.Screen name="setlists/add/[id]" options={{ title: 'Add songs', presentation: 'modal' }} />
           <Stack.Screen name="chat/info" options={{ title: 'Chat info' }} />
           <Stack.Screen name="chat/reminder" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="chat/poll" options={{ presentation: 'transparentModal', animation: 'fade', headerShown: false }} />
           <Stack.Screen name="band" options={{ title: 'Band profile' }} />
           <Stack.Screen name="band-edit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="invite" options={{ title: 'Invite bandmates' }} />
@@ -148,15 +151,17 @@ function Gate() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <ClerkProvider publishableKey={config.clerkPublishableKey} tokenCache={tokenCache}>
         <QueryProvider>
           <TokenBridge />
-          <AppThemeProvider>
-            <Gate />
-          </AppThemeProvider>
+          <PreferencesProvider>
+            <AppThemeProvider>
+              <Gate />
+            </AppThemeProvider>
+          </PreferencesProvider>
         </QueryProvider>
       </ClerkProvider>
     </GestureHandlerRootView>
@@ -167,3 +172,5 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });
+
+export default withMonitoring(RootLayout);

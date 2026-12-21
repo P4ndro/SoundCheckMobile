@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
-import type { MessageDto, MessageInput, MessagesPageDto } from '@soundcheck/shared';
+import type { MessageDto, MessageInput, MessagesPageDto, PollDto } from '@soundcheck/shared';
 import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 
 import { db } from '@/server/db/client';
 import { uniqueViolation } from '@/server/db/errors';
-import { bands, messageHearts, messageReminderDone, messages } from '@/server/db/schema';
+import { bands, messageHearts, messagePolls, messageReminderDone, messages, pollOptions, pollVotes } from '@/server/db/schema';
 import { conflict, invalid, notFound } from '@/server/http/errors';
 
 type MessageRow = typeof messages.$inferSelect;
@@ -29,7 +29,7 @@ export const HISTORY_SIZE = 50;
 const nextSeq = (bandId: string) =>
   sql`next as (update bands set chat_seq = chat_seq + 1 where id = ${bandId}::uuid returning chat_seq)`;
 
-function toDto(row: MessageRow, doneBy: string[], hearts: string[]): MessageDto {
+function toDto(row: MessageRow, doneBy: string[], hearts: string[], poll: PollDto | null): MessageDto {
   return {
     id: row.id,
     bandId: row.bandId,
@@ -40,6 +40,7 @@ function toDto(row: MessageRow, doneBy: string[], hearts: string[]): MessageDto 
     createdAt: row.createdAt.toISOString(),
     reminder: row.remindAt && !row.deletedAt ? { remindAt: row.remindAt.toISOString(), doneBy } : null,
     hearts: row.deletedAt ? [] : hearts,
+    poll: row.deletedAt ? null : poll,
     updatedAt: row.updatedAt.toISOString(),
     deletedAt: row.deletedAt?.toISOString() ?? null,
   };
@@ -49,7 +50,7 @@ function toDto(row: MessageRow, doneBy: string[], hearts: string[]): MessageDto 
 async function withPeople(rows: MessageRow[]): Promise<MessageDto[]> {
   const reminderIds = rows.filter((row) => row.remindAt).map((row) => row.id);
   const ids = rows.map((row) => row.id);
-  const [ticks, hearts] = await Promise.all([
+  const [ticks, hearts, polls, options, votes] = await Promise.all([
     reminderIds.length > 0
       ? db
           .select({ messageId: messageReminderDone.messageId, userId: messageReminderDone.userId })
@@ -64,7 +65,27 @@ async function withPeople(rows: MessageRow[]): Promise<MessageDto[]> {
           .where(inArray(messageHearts.messageId, ids))
           .orderBy(asc(messageHearts.createdAt), asc(messageHearts.userId))
       : [],
+    ids.length > 0 ? db.select().from(messagePolls).where(inArray(messagePolls.messageId, ids)) : [],
+    ids.length > 0
+      ? db.select().from(pollOptions).where(inArray(pollOptions.messageId, ids)).orderBy(asc(pollOptions.position))
+      : [],
+    ids.length > 0
+      ? db.select().from(pollVotes).where(inArray(pollVotes.messageId, ids)).orderBy(asc(pollVotes.createdAt), asc(pollVotes.userId))
+      : [],
   ]);
+  const votersOf = new Map<string, string[]>();
+  for (const vote of votes) votersOf.set(vote.optionId, [...(votersOf.get(vote.optionId) ?? []), vote.userId]);
+  const pollOf = new Map<string, PollDto>(
+    polls.map((poll) => [
+      poll.messageId,
+      {
+        multiple: poll.multiple,
+        options: options
+          .filter((option) => option.messageId === poll.messageId)
+          .map((option) => ({ id: option.id, label: option.label, voters: votersOf.get(option.id) ?? [] })),
+      },
+    ]),
+  );
   const group = (pairs: { messageId: string; userId: string }[]) => {
     const byMessage = new Map<string, string[]>();
     for (const { messageId, userId } of pairs) byMessage.set(messageId, [...(byMessage.get(messageId) ?? []), userId]);
@@ -72,7 +93,7 @@ async function withPeople(rows: MessageRow[]): Promise<MessageDto[]> {
   };
   const doneBy = group(ticks);
   const heartedBy = group(hearts);
-  return rows.map((row) => toDto(row, doneBy.get(row.id) ?? [], heartedBy.get(row.id) ?? []));
+  return rows.map((row) => toDto(row, doneBy.get(row.id) ?? [], heartedBy.get(row.id) ?? [], pollOf.get(row.id) ?? null));
 }
 
 // Every query names the band as well as the message, so an id from another band matches nothing.
@@ -157,12 +178,27 @@ export async function insert(bandId: string, authorId: string, input: MessageInp
   // Set here, in whole milliseconds, so the history cursor compares exactly.
   const now = new Date().toISOString();
   try {
+    // One statement: the number, the message and its poll are written together or not at all.
+    const poll = input.poll
+      ? sql`,
+        poll as (insert into message_polls (message_id, multiple) values (${messageId}::uuid, ${input.poll.multiple})),
+        options as (
+          insert into poll_options (message_id, position, label)
+          values ${sql.join(
+            input.poll.options.map((label, position) => sql`(${messageId}::uuid, ${position}, ${label})`),
+            sql`, `,
+          )}
+        )`
+      : sql``;
     await db.execute(sql`
-      with ${nextSeq(bandId)}
-      insert into messages (id, band_id, author_id, text, remind_at, reply_to_id, created_at, updated_at, seq)
-      select ${messageId}::uuid, ${bandId}::uuid, ${authorId}::uuid, ${input.text}, ${input.remindAt}::timestamptz,
-             ${input.replyToId}::uuid, ${now}::timestamptz, ${now}::timestamptz, chat_seq
-      from next
+      with ${nextSeq(bandId)},
+      message as (
+        insert into messages (id, band_id, author_id, text, remind_at, reply_to_id, created_at, updated_at, seq)
+        select ${messageId}::uuid, ${bandId}::uuid, ${authorId}::uuid, ${input.text}, ${input.remindAt}::timestamptz,
+               ${input.replyToId}::uuid, ${now}::timestamptz, ${now}::timestamptz, chat_seq
+        from next
+      )${poll}
+      select 1
     `);
   } catch (error) {
     if (!id || !uniqueViolation(error)) throw error;
@@ -200,6 +236,40 @@ export async function setHeart(bandId: string, messageId: string, userId: string
     : sql`heart as (delete from message_hearts where message_id = ${messageId}::uuid and user_id = ${userId}::uuid)`;
   await db.execute(sql`
     with ${nextSeq(bandId)}, ${heart}
+    update messages set seq = (select chat_seq from next), updated_at = now()
+    where id = ${messageId}::uuid and band_id = ${bandId}::uuid and deleted_at is null
+  `);
+  return find(bandId, messageId);
+}
+
+/**
+ * Replaces the caller's answer to a poll with exactly `optionIds`, and numbers the change so other devices see it.
+ * Votes are only ever added or removed for the caller, so people cannot affect each other's answers.
+ */
+export async function setVotes(bandId: string, messageId: string, userId: string, optionIds: string[]) {
+  const [row] = await db.select({ id: messages.id }).from(messages).where(live(bandId, messageId)).limit(1);
+  if (!row) return undefined;
+  const [poll] = await db.select().from(messagePolls).where(eq(messagePolls.messageId, messageId)).limit(1);
+  if (!poll) throw invalid([{ path: 'optionIds', message: 'This message is not a poll.' }]);
+
+  const options = await db.select({ id: pollOptions.id }).from(pollOptions).where(eq(pollOptions.messageId, messageId));
+  const valid = new Set(options.map((option) => option.id));
+  const picked = [...new Set(optionIds)];
+  if (!picked.every((id) => valid.has(id))) throw invalid([{ path: 'optionIds', message: 'Pick from the options of this poll.' }]);
+  if (!poll.multiple && picked.length > 1) throw invalid([{ path: 'optionIds', message: 'This poll takes one answer.' }]);
+
+  const keep = picked.length > 0 ? sql`and option_id not in (${sql.join(picked.map((id) => sql`${id}::uuid`), sql`, `)})` : sql``;
+  const add =
+    picked.length > 0
+      ? sql`, added as (
+          insert into poll_votes (option_id, message_id, user_id)
+          values ${sql.join(picked.map((id) => sql`(${id}::uuid, ${messageId}::uuid, ${userId}::uuid)`), sql`, `)}
+          on conflict do nothing
+        )`
+      : sql``;
+  await db.execute(sql`
+    with ${nextSeq(bandId)},
+    removed as (delete from poll_votes where message_id = ${messageId}::uuid and user_id = ${userId}::uuid ${keep})${add}
     update messages set seq = (select chat_seq from next), updated_at = now()
     where id = ${messageId}::uuid and band_id = ${bandId}::uuid and deleted_at is null
   `);

@@ -30,6 +30,8 @@ type ChatState = {
   deleteMessage: (id: string) => void;
   toggleReminderDone: (id: string) => void;
   toggleHeart: (id: string) => void;
+  /** Sets the signed-in person's answer to a poll. Picking the option they already have takes it back. */
+  vote: (id: string, optionId: string) => void;
 };
 
 /** What is kept per band: the messages the device has seen, and where to continue from. */
@@ -118,7 +120,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     async (pending: MessageDto) => {
       track(pending.id, true);
       try {
-        const body = { id: pending.id, text: pending.text, remindAt: pending.reminder?.remindAt ?? null, replyToId: pending.replyToId };
+        const poll = pending.poll ? { options: pending.poll.options.map((option) => option.label), multiple: pending.poll.multiple } : null;
+        const body = { id: pending.id, text: pending.text, remindAt: pending.reminder?.remindAt ?? null, replyToId: pending.replyToId, poll };
         const saved = await enqueue(`chat:${bandId}`, () => api<MessageDto>(messagesPath(bandId), { method: 'POST', body }));
         // The cursor stays where it is: our own message is not proof that we have seen everything before it.
         change((cache) => ({ ...cache, messages: merge(cache.messages, [saved]) }));
@@ -146,6 +149,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           hearts: dto.hearts,
           status: dto.seq > 0 ? 'sent' : delivering.has(dto.id) ? 'sending' : 'failed',
           ...(dto.reminder && { reminder: dto.reminder }),
+          ...(dto.poll && { poll: dto.poll }),
         }),
       )
     : NONE;
@@ -169,7 +173,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         loadingOlder.current = false;
       }
     },
-    send: ({ text, remindAt = null, replyToId = null }) => {
+    send: ({ text, remindAt = null, replyToId = null, poll = null }) => {
       // The id is made here, so a retried request cannot send the message twice.
       const now = new Date().toISOString();
       const pending: MessageDto = {
@@ -184,6 +188,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         deletedAt: null,
         reminder: remindAt ? { remindAt, doneBy: [] } : null,
         hearts: [],
+        poll: poll && { multiple: poll.multiple, options: poll.options.map((label) => ({ id: newId(), label, voters: [] })) },
       };
       change((cache) => ({ ...cache, messages: merge(cache.messages, [pending]) }));
       void deliver(pending);
@@ -217,6 +222,43 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           messages: cache.messages.map((message) => (message.id === id ? { ...message, reminder: { ...reminder, doneBy } } : message)),
         }),
         send: () => api(`${path}/${id}/done`, { method: 'PUT', body: { done } }),
+        queue: `chat:${bandId}`,
+      });
+    },
+    vote: (id, optionId) => {
+      const message = queryClient.getQueryData<Cache>(key)?.messages.find((item) => item.id === id);
+      // A poll that has not arrived has no options on the server yet.
+      if (!message?.poll || message.seq === 0) return;
+      const { poll } = message;
+      const mine = poll.options.filter((option) => option.voters.includes(me.id)).map((option) => option.id);
+      const next = mine.includes(optionId)
+        ? mine.filter((value) => value !== optionId)
+        : poll.multiple
+          ? [...mine, optionId]
+          : [optionId];
+      writeThrough<Cache>({
+        queryClient,
+        key,
+        apply: (cache) => ({
+          ...cache,
+          messages: cache.messages.map((item) =>
+            item.id === id && item.poll
+              ? {
+                  ...item,
+                  poll: {
+                    ...item.poll,
+                    options: item.poll.options.map((option) => ({
+                      ...option,
+                      voters: next.includes(option.id)
+                        ? option.voters.includes(me.id) ? option.voters : [...option.voters, me.id]
+                        : option.voters.filter((userId) => userId !== me.id),
+                    })),
+                  },
+                }
+              : item,
+          ),
+        }),
+        send: () => api(`${path}/${id}/poll`, { method: 'PUT', body: { optionIds: next } }),
         queue: `chat:${bandId}`,
       });
     },
