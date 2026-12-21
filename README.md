@@ -4,14 +4,13 @@ A mobile app for bands: one place for the songs (lyrics with chords), setlists, 
 
 Built with a type-safe stack end to end: an Expo (React Native) app talking to a Next.js API over a typed contract, with Postgres underneath.
 
-<!-- Add screenshots to docs/screenshots and uncomment:
 <p>
-  <img src="docs/screenshots/songs.png" width="220" />
-  <img src="docs/screenshots/setlist.png" width="220" />
-  <img src="docs/screenshots/chat.png" width="220" />
-  <img src="docs/screenshots/calendar.png" width="220" />
+  <img src="docs/screenshots/songs.jpg" width="190" alt="Songs list with status filters" />
+  <img src="docs/screenshots/setlist.png" width="190" alt="A setlist with running time and song status" />
+  <img src="docs/screenshots/calendar.jpg" width="190" alt="Calendar" />
+  <img src="docs/screenshots/goal.jpg" width="190" alt="A setlist goal with progress" />
+  <img src="docs/screenshots/chat.jpg" width="190" alt="Band chat" />
 </p>
--->
 
 ## What it does
 
