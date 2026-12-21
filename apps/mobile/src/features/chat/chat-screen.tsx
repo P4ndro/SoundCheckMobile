@@ -2,8 +2,9 @@ import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useLayoutEffect, useState } from 'react';
 import { AppState, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ActionSheet } from '@/components/action-sheet';
 import { ListState } from '@/components/list-state';
+import { OriginMenu, type Anchor } from '@/components/origin-menu';
+import { Reveal } from '@/components/skeleton';
 import { useCurrentUser } from '@/features/auth/use-session';
 import { useBandMembers, useCurrentBand } from '@/features/bands/bands-context';
 import { daysBetween, dayLabel } from '@/features/calendar/dates';
@@ -12,6 +13,7 @@ import { useTheme } from '@/theme/theme-context';
 import { radius, space, type } from '@/theme/tokens';
 
 import { useChat } from './chat-context';
+import { ChatSkeleton } from './chat-skeleton';
 import { Composer } from './composer';
 import { MessageBubble } from './message-bubble';
 import type { Message } from './types';
@@ -33,10 +35,12 @@ function BandChat() {
   const currentBand = useCurrentBand();
   const members = useBandMembers();
   const me = useCurrentUser();
-  const { messages, isLoading, error, refetch, sync, fetchOlder, deleteMessage } = useChat();
+  const { messages, isLoading, error, refetch, sync, fetchOlder, deleteMessage, toggleHeart } = useChat();
   const navigation = useNavigation();
   const { ref, lift, onLayout } = useKeyboardLift();
-  const [selected, setSelected] = useState<Message | null>(null);
+  const [menu, setMenu] = useState<{ message: Message; anchor: Anchor } | null>(null);
+  // The composer floats over the messages, so the list leaves room for it.
+  const [dock, setDock] = useState(0);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
 
   // New messages arrive by asking the server often while the chat is open and the app is in front.
@@ -72,76 +76,88 @@ function BandChat() {
     });
   }, [navigation, currentBand, members.length, theme]);
 
+  const selected = menu?.message ?? null;
+
   return (
-    <View ref={ref} onLayout={onLayout} style={[styles.screen, { paddingBottom: lift }]}>
-      <FlatList
-        // Newest first, drawn upwards from the composer.
-        inverted
-        data={messages}
-        keyExtractor={(message) => message.id}
-        contentContainerStyle={styles.list}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        // The list is inverted, so its end is the oldest message.
-        onEndReached={() => fetchOlder().catch(() => {})}
-        onEndReachedThreshold={0.5}
-        renderItem={({ item, index }) => {
-          const older = messages[index + 1];
-          const newDay = !older || daysBetween(new Date(older.createdAt), new Date(item.createdAt)) !== 0;
-          const startsRun =
-            newDay ||
-            older.authorId !== item.authorId ||
-            new Date(item.createdAt).getTime() - new Date(older.createdAt).getTime() > RUN_GAP_MS;
-          return (
-            <View>
-              {newDay && (
-                <View style={[styles.day, { backgroundColor: theme.surface }]}>
-                  <Text style={[type.caption, { color: theme.muted, fontWeight: '600' }]}>
-                    {dayLabel(new Date(item.createdAt))}
-                  </Text>
-                </View>
-              )}
-              <MessageBubble
-                message={item}
-                showAuthor={startsRun}
-                startsRun={startsRun && !newDay}
-                onLongPress={() => setSelected(item)}
-              />
-            </View>
-          );
-        }}
-        ListEmptyComponent={
-          // The list is inverted, so this is flipped back to read normally.
-          isLoading || error ? (
-            <View style={styles.flipped}>
-              <ListState isLoading={isLoading} error={error} onRetry={refetch} empty="" />
-            </View>
-          ) : (
-            <View style={styles.empty}>
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>No messages yet</Text>
-              <Text style={[type.secondary, { color: theme.muted, textAlign: 'center' }]}>
-                Say hi to the band, or tap + to set a reminder.
-              </Text>
-            </View>
-          )
-        }
-      />
-      <Composer replyTo={replyTo} onClearReply={() => setReplyTo(null)} />
-      {selected && (
-        <ActionSheet
-          visible
-          title={selected.text || 'Attachment'}
-          onClose={() => setSelected(null)}
+    <View ref={ref} onLayout={onLayout} style={styles.screen}>
+      <Reveal ready={!isLoading} skeleton={<ChatSkeleton bottomInset={dock + lift} />}>
+        <FlatList
+          // Newest first, drawn upwards from the composer.
+          inverted
+          data={messages}
+          keyExtractor={(message) => message.id}
+          // The list is inverted, so its top padding is the space above the composer.
+          contentContainerStyle={[styles.list, { paddingTop: dock + lift + space.m }]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          // The list is inverted, so its end is the oldest message.
+          onEndReached={() => fetchOlder().catch(() => {})}
+          onEndReachedThreshold={0.5}
+          renderItem={({ item, index }) => {
+            const older = messages[index + 1];
+            const newDay = !older || daysBetween(new Date(older.createdAt), new Date(item.createdAt)) !== 0;
+            const startsRun =
+              newDay ||
+              older.authorId !== item.authorId ||
+              new Date(item.createdAt).getTime() - new Date(older.createdAt).getTime() > RUN_GAP_MS;
+            return (
+              <View>
+                {newDay && (
+                  <View style={[styles.day, { backgroundColor: theme.surface }]}>
+                    <Text style={[type.caption, { color: theme.muted, fontWeight: '600' }]}>
+                      {dayLabel(new Date(item.createdAt))}
+                    </Text>
+                  </View>
+                )}
+                <MessageBubble
+                  message={item}
+                  showAuthor={startsRun}
+                  startsRun={startsRun && !newDay}
+                  onLongPress={(anchor) => setMenu({ message: item, anchor })}
+                />
+              </View>
+            );
+          }}
+          ListEmptyComponent={
+            // The list is inverted, so this is flipped back to read normally.
+            error ? (
+              <View style={styles.flipped}>
+                <ListState isLoading={false} error={error} onRetry={refetch} empty="" />
+              </View>
+            ) : (
+              <View style={styles.empty}>
+                <Text style={[styles.emptyTitle, { color: theme.text }]}>No messages yet</Text>
+                <Text style={[type.secondary, { color: theme.muted, textAlign: 'center' }]}>
+                  Say hi to the band, or tap + to set a reminder.
+                </Text>
+              </View>
+            )
+          }
+        />
+      </Reveal>
+      <View onLayout={(event) => setDock(event.nativeEvent.layout.height)} style={[styles.dock, { bottom: lift }]}>
+        <Composer replyTo={replyTo} onClearReply={() => setReplyTo(null)} />
+      </View>
+      {menu && selected && (
+        <OriginMenu
+          anchor={menu.anchor}
+          onClose={() => setMenu(null)}
           actions={[
             {
               label: 'Reply',
               icon: { ios: 'arrowshape.turn.up.left', android: 'reply' },
-              onPress: () => {
-                setReplyTo(selected);
-                setSelected(null);
-              },
+              onPress: () => setReplyTo(selected),
             },
-            ...(selected.authorId === me.id || currentBand.role !== 'member'
+            ...(selected.status === 'sent'
+              ? [
+                  {
+                    label: selected.hearts.includes(me.id) ? 'Remove heart' : 'Heart',
+                    icon: { ios: selected.hearts.includes(me.id) ? 'heart.slash' : 'heart', android: 'favorite' } as const,
+                    onPress: () => toggleHeart(selected.id),
+                  },
+                ]
+              : []),
+            ...(selected.status === 'sent' && (selected.authorId === me.id || currentBand.role !== 'member')
               ? [
                   {
                     label: 'Delete message',
@@ -150,7 +166,6 @@ function BandChat() {
                     onPress: () => {
                       deleteMessage(selected.id);
                       if (replyTo?.id === selected.id) setReplyTo(null);
-                      setSelected(null);
                     },
                   },
                 ]
@@ -164,6 +179,7 @@ function BandChat() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  dock: { position: 'absolute', left: 0, right: 0 },
   title: { alignItems: 'center' },
   list: { paddingHorizontal: space.m, paddingVertical: space.m },
   day: { alignSelf: 'center', borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: space.xs, marginVertical: space.m },

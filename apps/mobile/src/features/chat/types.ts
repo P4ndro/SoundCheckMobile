@@ -25,6 +25,10 @@ export type Message = {
   /** Not stored yet: sharing photos and files needs file storage. */
   attachment?: Attachment;
   reminder?: Reminder;
+  /** Ids of the members who put a heart on it. */
+  hearts: string[];
+  /** `sending` while it travels, `failed` when it did not arrive and waits for a resend. Others' messages are `sent`. */
+  status: 'sent' | 'sending' | 'failed';
 };
 
 /** What the sender provides; the rest is filled in. */

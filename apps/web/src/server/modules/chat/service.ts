@@ -26,6 +26,13 @@ export async function markReminderDone(actor: Actor, bandId: string, messageId: 
   return message;
 }
 
+export async function setMessageHeart(actor: Actor, bandId: string, messageId: string, on: boolean) {
+  await requireBandPermission(actor, bandId, 'message:write');
+  const message = await repository.setHeart(bandId, messageId, actor.id, on);
+  if (!message) throw notFound('Message');
+  return message;
+}
+
 /** Authors delete their own messages. Owners and admins can delete anyone's. */
 export async function deleteMessage(actor: Actor, bandId: string, messageId: string) {
   const role = await requireBandPermission(actor, bandId, 'message:write');

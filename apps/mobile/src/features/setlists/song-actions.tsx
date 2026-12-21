@@ -70,6 +70,7 @@ export function SongActions({ song, onClose, initialStep = 'menu', onDeleted }: 
           label: 'Delete song',
           icon: { ios: 'trash', android: 'delete' },
           destructive: true,
+          hold: true,
           onPress: () => void confirmDelete(),
         },
         { label: 'Cancel', icon: { ios: 'xmark', android: 'close' }, onPress: onClose },

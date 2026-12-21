@@ -1,9 +1,14 @@
 import { SymbolView } from 'expo-symbols';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef } from 'react';
+import { Image, Pressable, StyleSheet, Text, View, type HostInstance } from 'react-native';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 
 import { BAND_COLORS } from '@soundcheck/shared';
 
 import { Avatar } from '@/components/avatar';
+import { LiquidHeart } from '@/components/liquid-heart';
+import type { Anchor } from '@/components/origin-menu';
+import { haptic } from '@/lib/haptics';
 import { useCurrentUser } from '@/features/auth/use-session';
 import { dayLabel, timeLabel } from '@/features/calendar/dates';
 import { STATUSES } from '@/features/songs/types';
@@ -32,8 +37,12 @@ type Props = {
   showAuthor: boolean;
   /** Starts a new run of messages, so it gets more space above. */
   startsRun: boolean;
-  onLongPress: () => void;
+  /** Called with where the bubble is on screen, so the menu can grow out of it. */
+  onLongPress: (anchor: Anchor) => void;
 };
+
+/** Two taps within this long count as a double tap. */
+const DOUBLE_TAP_MS = 280;
 
 export function MessageBubble({ message, showAuthor, startsRun, onLongPress }: Props) {
   const { theme } = useTheme();
@@ -41,8 +50,11 @@ export function MessageBubble({ message, showAuthor, startsRun, onLongPress }: P
   const mine = message.authorId === me.id;
   const textColor = mine ? theme.onAccent : theme.text;
   const mutedColor = mine ? theme.onAccent : theme.muted;
-  const { messages } = useChat();
+  const { messages, toggleHeart, resend, discard } = useChat();
   const { attachment, reminder } = message;
+  const bubble = useRef<HostInstance>(null);
+  const lastTap = useRef(0);
+  const hearted = message.hearts.includes(me.id);
   // The message being answered may be older than what is loaded.
   const quoted = message.replyToId ? messages.find((candidate) => candidate.id === message.replyToId) : undefined;
 
@@ -53,8 +65,20 @@ export function MessageBubble({ message, showAuthor, startsRun, onLongPress }: P
           {showAuthor && <Avatar name={message.author} color={authorColor(message.author)} uri={message.authorAvatar} size={28} />}
         </View>
       )}
-    <Pressable accessibilityRole="button" accessibilityHint="Hold for options" onLongPress={onLongPress} style={styles.row}>
-      <View style={[styles.bubble, { backgroundColor: mine ? theme.accent : theme.surface }]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="Hold for options, double tap to heart"
+      onLongPress={() => bubble.current?.measureInWindow((x, y, width, height) => onLongPress({ x, y, width, height }))}
+      onPress={() => {
+        const now = Date.now();
+        if (now - lastTap.current < DOUBLE_TAP_MS) {
+          lastTap.current = 0;
+          haptic.tap();
+          toggleHeart(message.id);
+        } else lastTap.current = now;
+      }}
+      style={styles.row}>
+      <View ref={bubble} collapsable={false} style={[styles.bubble, { backgroundColor: mine ? theme.accent : theme.surface }, message.status === 'sending' && styles.sending]}>
         {showAuthor && !mine && (
           <Text style={[type.caption, { color: authorColor(message.author), fontWeight: '700' }]}>{message.author}</Text>
         )}
@@ -93,7 +117,27 @@ export function MessageBubble({ message, showAuthor, startsRun, onLongPress }: P
           </View>
         )}
         {!reminder && message.text.length > 0 && <Text style={[type.body, { color: textColor }]}>{message.text}</Text>}
-        <Text style={[type.caption, styles.time, { color: mutedColor }]}>{timeLabel(new Date(message.createdAt))}</Text>
+        <View style={styles.footer}>
+          {message.hearts.length > 0 && (
+            <Animated.View entering={ZoomIn.duration(180)} style={styles.hearts}>
+              <LiquidHeart active={hearted} size={16} />
+              <Text style={[type.caption, { color: mutedColor, fontWeight: '600' }]}>{message.hearts.length}</Text>
+            </Animated.View>
+          )}
+          <Text style={[type.caption, { color: message.status === 'failed' ? theme.danger : mutedColor }]}>
+            {message.status === 'sending' ? 'Sending…' : message.status === 'failed' ? 'Not sent' : timeLabel(new Date(message.createdAt))}
+          </Text>
+        </View>
+        {message.status === 'failed' && (
+          <View style={styles.failed}>
+            <Pressable accessibilityRole="button" onPress={() => resend(message.id)} style={[styles.failedButton, { backgroundColor: theme.raised }]}>
+              <Text style={[type.secondary, { color: theme.text, fontWeight: '600' }]}>Resend</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => discard(message.id)} style={[styles.failedButton, { backgroundColor: theme.raised }]}>
+              <Text style={[type.secondary, { color: theme.danger, fontWeight: '600' }]}>Delete</Text>
+            </Pressable>
+          </View>
+        )}
       </View>
     </Pressable>
     </View>
@@ -155,7 +199,11 @@ const styles = StyleSheet.create({
   image: { borderRadius: radius.s },
   file: { flexDirection: 'row', alignItems: 'center', gap: space.s, minWidth: 180 },
   fileText: { flex: 1 },
-  time: { alignSelf: 'flex-end', opacity: 0.8 },
+  sending: { opacity: 0.6 },
+  footer: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: space.s },
+  hearts: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  failed: { flexDirection: 'row', gap: space.s, marginBottom: space.xs },
+  failedButton: { minHeight: TOUCH - space.s, borderRadius: radius.s, paddingHorizontal: space.m, alignItems: 'center', justifyContent: 'center' },
   reminder: { gap: space.xs, minWidth: 200 },
   reminderHeader: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   done: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: TOUCH - space.s, borderRadius: radius.s, paddingHorizontal: space.s, marginTop: space.xs },

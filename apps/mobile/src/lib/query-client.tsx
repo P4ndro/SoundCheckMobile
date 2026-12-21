@@ -8,7 +8,7 @@ import { ApiError } from './api';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Change this whenever the shape of saved data changes, so an old saved copy is dropped instead of misread. */
-const CACHE_VERSION = '2';
+const CACHE_VERSION = '3';
 
 export const queryClient = new QueryClient({
   defaultOptions: {

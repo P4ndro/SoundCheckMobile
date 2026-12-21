@@ -1,6 +1,9 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Pressable, StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { usePressFeel } from '@/hooks/use-press-feel';
+import { haptic } from '@/lib/haptics';
 import { useTheme } from '@/theme/theme-context';
 import { TOUCH } from '@/theme/tokens';
 
@@ -14,20 +17,29 @@ type Props = {
   primary?: boolean;
 };
 
+/** A round icon button. It leans a little toward the finger, like a magnet, and dips when pressed. */
 export function IconButton({ icon, label, onPress, active = false, primary = false }: Props) {
   const { theme } = useTheme();
+  const feel = usePressFeel({ pressedScale: 0.9, pull: 0.2, size: TOUCH });
   const background = primary ? theme.accent : active ? theme.raised : theme.surface;
   const tint = primary ? theme.onAccent : active ? theme.accent : theme.muted;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: active }}
-      onPress={onPress}
-      style={({ pressed }) => [styles.button, { backgroundColor: background, opacity: pressed ? 0.6 : 1 }]}>
-      <SymbolView name={icon} tintColor={tint} size={22} />
-    </Pressable>
+    <Animated.View style={feel.style}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ selected: active }}
+        onPressIn={feel.onPressIn}
+        onPressOut={feel.onPressOut}
+        onPress={() => {
+          haptic.tap();
+          onPress();
+        }}
+        style={[styles.button, { backgroundColor: background }]}>
+        <SymbolView name={icon} tintColor={tint} size={22} />
+      </Pressable>
+    </Animated.View>
   );
 }
 

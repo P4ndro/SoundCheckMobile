@@ -266,6 +266,24 @@ export const goalTasks = pgTable(
   ],
 );
 
+export const songFavorites = pgTable(
+  'song_favorites',
+  {
+    songId: uuid()
+      .notNull()
+      .references(() => songs.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.songId, table.userId] }),
+    // "My favorites" looks up by person.
+    index('song_favorites_user_idx').on(table.userId),
+  ],
+);
+
 export const messages = pgTable(
   'messages',
   {
@@ -295,6 +313,19 @@ export const messages = pgTable(
   ],
 );
 
+export const messageHearts = pgTable(
+  'message_hearts',
+  {
+    messageId: uuid()
+      .notNull()
+      .references(() => messages.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.messageId, table.userId] })],
+);
 export const messageReminderDone = pgTable(
   'message_reminder_done',
   {
