@@ -24,7 +24,7 @@ export function JoinBandScreen() {
   const code = parsed.success ? parsed.data : null;
   const preview = useInvitePreview(code);
   const join = useJoinBand();
-  const { cancel, leave } = useDiscardGuard(false);
+  const { cancel, leave } = useDiscardGuard(false, '/no-band');
 
   const confirm = async () => {
     if (!code) return;

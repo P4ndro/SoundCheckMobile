@@ -19,7 +19,7 @@ export function NewBandScreen() {
   const [error, setError] = useState('');
   const [failure, setFailure] = useState('');
   const [saving, setSaving] = useState(false);
-  const { cancel, leave } = useDiscardGuard(Boolean(name || genre || city));
+  const { cancel, leave } = useDiscardGuard(Boolean(name || genre || city), '/no-band');
 
   const save = async () => {
     if (saving) return;
