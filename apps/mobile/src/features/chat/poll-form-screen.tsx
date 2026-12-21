@@ -70,7 +70,7 @@ export function PollFormScreen() {
 }
 
 const styles = StyleSheet.create({
-  scroll: { maxHeight: 300 },
+  scroll: { maxHeight: 170 },
   fields: { gap: space.m },
   multiple: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.m },
 });
