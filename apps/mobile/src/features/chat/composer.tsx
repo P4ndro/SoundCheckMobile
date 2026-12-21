@@ -99,6 +99,14 @@ export function Composer({ replyTo, onClearReply }: Props) {
                 router.push('/chat/reminder');
               },
             },
+            {
+              label: 'Poll',
+              icon: { ios: 'chart.bar', android: 'poll' },
+              onPress: () => {
+                setAttaching(false);
+                router.push('/chat/poll');
+              },
+            },
           ]}
         />
       )}

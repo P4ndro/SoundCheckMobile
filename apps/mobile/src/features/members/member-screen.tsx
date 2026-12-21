@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { HoldToConfirm } from '@/components/hold-to-confirm';
 import { useCurrentUser } from '@/features/auth/use-session';
 import { useBandMembers, useCurrentBand } from '@/features/bands/bands-context';
 import { ProfileView } from '@/features/profile/profile-view';
@@ -19,7 +20,7 @@ export function MemberScreen() {
   const band = useCurrentBand();
   const me = useCurrentUser();
   const member = useBandMembers().find((candidate) => candidate.userId === userId);
-  const { remove, setRole } = useMemberActions(band.id);
+  const { remove, setRole, transfer } = useMemberActions(band.id);
 
   if (!member) {
     return <Text style={{ color: theme.muted, padding: space.l }}>This person is no longer in the band.</Text>;
@@ -46,7 +47,7 @@ export function MemberScreen() {
       { text: 'Leave', style: 'destructive', onPress: () => remove.mutate(member.userId, { onSuccess: () => router.navigate('/') }) },
     ]);
 
-  const error = remove.error ?? setRole.error;
+  const error = remove.error ?? setRole.error ?? transfer.error;
 
   return (
     <ProfileView
@@ -72,13 +73,19 @@ export function MemberScreen() {
               onPress={() => setRole.mutate({ userId: member.userId, role: member.role === 'admin' ? 'member' : 'admin' })}
             />
           )}
+          {canChangeRole && (
+            <HoldToConfirm
+              label={`Make ${member.name} the owner`}
+              onConfirm={() => transfer.mutate(member.userId)}
+            />
+          )}
           {canRemove && <Button label="Remove from band" variant="danger" loading={remove.isPending} onPress={confirmRemove} />}
           {isSelf && member.role !== 'owner' && (
             <Button label="Leave band" variant="danger" loading={remove.isPending} onPress={confirmLeave} />
           )}
           {isSelf && member.role === 'owner' && (
             <Text style={[type.caption, { color: theme.muted, textAlign: 'center' }]}>
-              Owners cannot leave their band yet.
+              Make someone else the owner before you leave.
             </Text>
           )}
           {error ? (

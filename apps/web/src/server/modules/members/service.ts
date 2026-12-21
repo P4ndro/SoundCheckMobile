@@ -1,4 +1,4 @@
-import type { MemberRoleInput } from '@soundcheck/shared';
+import type { MemberRoleInput, TransferOwnerInput } from '@soundcheck/shared';
 
 import type { Actor } from '@/server/auth/actor';
 import { requireBandPermission } from '@/server/auth/band-access';
@@ -29,4 +29,14 @@ export async function changeRole(actor: Actor, bandId: string, userId: string, i
   if (targetRole === 'owner') throw forbidden();
   await repository.setRole(bandId, userId, input.role);
   return { userId, role: input.role };
+}
+
+/** The owner gives the band to another member. They stay on as an admin. */
+export async function transferOwnership(actor: Actor, bandId: string, input: TransferOwnerInput) {
+  await requireBandPermission(actor, bandId, 'band:transfer');
+  if (input.userId === actor.id) throw conflict('You already own this band.');
+  if (!(await repository.findRole(bandId, input.userId))) throw notFound('Member');
+  if (!(await repository.transferOwnership(bandId, actor.id, input.userId))) {
+    throw conflict('Ownership changed while you were doing this. Reload and try again.');
+  }
 }

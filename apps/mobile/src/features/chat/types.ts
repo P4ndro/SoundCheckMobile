@@ -1,3 +1,5 @@
+import type { PollDto, PollInput } from '@soundcheck/shared';
+
 export type Attachment =
   | { kind: 'image'; uri: string; width: number; height: number }
   | { kind: 'file'; uri: string; name: string; size: number | null };
@@ -25,6 +27,8 @@ export type Message = {
   /** Not stored yet: sharing photos and files needs file storage. */
   attachment?: Attachment;
   reminder?: Reminder;
+  /** Set when the message is a poll. The text is the question. */
+  poll?: PollDto;
   /** Ids of the members who put a heart on it. */
   hearts: string[];
   /** `sending` while it travels, `failed` when it did not arrive and waits for a resend. Others' messages are `sent`. */
@@ -32,4 +36,4 @@ export type Message = {
 };
 
 /** What the sender provides; the rest is filled in. */
-export type MessageInput = { text: string; remindAt?: string | null; replyToId?: string | null };
+export type MessageInput = { text: string; remindAt?: string | null; replyToId?: string | null; poll?: PollInput | null };

@@ -38,7 +38,8 @@
       "@react-native-community/datetimepicker",
       "expo-secure-store",
       "@clerk/expo",
-      "expo-sharing"
+      "expo-sharing",
+      "@sentry/react-native"
     ],
     "experiments": {
       "typedRoutes": true,

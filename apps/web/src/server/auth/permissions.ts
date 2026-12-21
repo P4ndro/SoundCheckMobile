@@ -11,6 +11,7 @@ const RULES = {
   'invite:create': ['owner', 'admin'],
   'member:remove': ['owner', 'admin'],
   'member:role': ['owner'],
+  'band:transfer': ['owner'],
   'song:read': ['owner', 'admin', 'member'],
   'song:write': ['owner', 'admin', 'member'],
   'song:delete': ['owner', 'admin'],
