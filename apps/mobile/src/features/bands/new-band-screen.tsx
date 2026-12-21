@@ -2,7 +2,8 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 
-import { HeaderTextButton } from '@/components/header-text-button';
+import { Appear } from '@/components/appear';
+import { HeaderButton } from '@/components/header-button';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { Field } from '@/features/songs/components/field';
 import { useTheme } from '@/theme/theme-context';
@@ -44,8 +45,8 @@ export function NewBandScreen() {
       <Stack.Screen
         options={{
           title: 'New band',
-          headerLeft: () => <HeaderTextButton label="Cancel" onPress={cancel} />,
-          headerRight: () => <HeaderTextButton label={saving ? 'Creating…' : 'Create'} onPress={() => void save()} bold />,
+          headerLeft: () => <HeaderButton kind="cancel" onPress={cancel} />,
+          headerRight: () => <HeaderButton kind="confirm" label="Create" busy={saving} onPress={() => void save()} />,
         }}
       />
       <Field
@@ -62,9 +63,11 @@ export function NewBandScreen() {
       <Field label="Genre" value={genre} onChangeText={setGenre} placeholder="Rock" maxLength={30} />
       <Field label="City" value={city} onChangeText={setCity} placeholder="Tbilisi" maxLength={40} />
       {failure ? (
-        <Text accessibilityRole="alert" style={{ color: theme.danger }}>
-          {failure}
-        </Text>
+        <Appear>
+          <Text accessibilityRole="alert" style={{ color: theme.danger }}>
+            {failure}
+          </Text>
+        </Appear>
       ) : null}
     </ScrollView>
   );

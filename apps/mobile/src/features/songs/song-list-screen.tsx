@@ -4,7 +4,9 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedScrollHandler, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Appear } from '@/components/appear';
 import { ExpandingSearch } from '@/components/expanding-search';
+import type { Anchor } from '@/components/origin-menu';
 import { IconButton } from '@/components/icon-button';
 import { ListState } from '@/components/list-state';
 import { SegmentedControl } from '@/components/segmented-control';
@@ -64,7 +66,7 @@ function BandSongList() {
   const [status, setStatus] = useState<'all' | SongStatus>('all');
   const [pickedGenre, setGenre] = useState<string | null>(null);
   const [showGenres, setShowGenres] = useState(false);
-  const [selected, setSelected] = useState<Song | null>(null);
+  const [selected, setSelected] = useState<{ song: Song; anchor: Anchor } | null>(null);
 
   const genres = [...new Set(songs.map((song) => song.genre))].sort();
   // The picked genre disappears when its last song is deleted or edited away.
@@ -106,12 +108,12 @@ function BandSongList() {
         <Chip label={genre ?? 'Genre'} selected={showGenres || genre !== null} onPress={() => setShowGenres(!showGenres)} />
       </View>
       {showGenres && (
-        <View style={styles.genres}>
+        <Appear style={styles.genres}>
           <Chip label="All genres" selected={genre === null} onPress={() => setGenre(null)} />
           {genres.map((value) => (
             <Chip key={value} label={value} selected={genre === value} onPress={() => setGenre(value)} />
           ))}
-        </View>
+        </Appear>
       )}
       <SegmentedControl
         value={status}
@@ -136,7 +138,7 @@ function BandSongList() {
             song={item}
             first={index === 0}
             last={index === visible.length - 1}
-            onLongPress={() => setSelected(item)}
+            onLongPress={(anchor) => setSelected({ song: item, anchor })}
             favorite={isFavorite(item.id)}
             onToggleFavorite={() => toggle(item.id)}
             velocity={velocity}
@@ -167,7 +169,7 @@ function BandSongList() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
       />
-      {selected && <SongActions key={selected.id} song={selected} onClose={() => setSelected(null)} />}
+      {selected && <SongActions key={selected.song.id} song={selected.song} anchor={selected.anchor} onClose={() => setSelected(null)} />}
     </>
   );
 }

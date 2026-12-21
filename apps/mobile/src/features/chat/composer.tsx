@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { Appear } from '@/components/appear';
 import { ActionSheet } from '@/components/action-sheet';
 import { Glass } from '@/components/glass';
 import { IconButton } from '@/components/icon-button';
@@ -46,7 +47,7 @@ export function Composer({ replyTo, onClearReply }: Props) {
   return (
     <Glass style={styles.panel}>
       {replyTo && (
-        <View style={[styles.reply, { backgroundColor: theme.surface, borderColor: theme.accent }]}>
+        <Appear style={[styles.reply, { backgroundColor: theme.surface, borderColor: theme.accent }]}>
           <View style={styles.replyText}>
             <Text numberOfLines={1} style={[type.caption, { color: theme.accent, fontWeight: '700' }]}>
               Replying to {replyTo.author}
@@ -56,7 +57,7 @@ export function Composer({ replyTo, onClearReply }: Props) {
             </Text>
           </View>
           <IconButton label="Cancel reply" icon={{ ios: 'xmark', android: 'close' }} onPress={onClearReply} />
-        </View>
+        </Appear>
       )}
       <View style={styles.bar}>
         <IconButton label="Attach" icon={{ ios: 'plus', android: 'add' }} onPress={() => setAttaching(true)} />

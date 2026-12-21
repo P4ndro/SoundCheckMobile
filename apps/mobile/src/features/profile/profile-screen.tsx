@@ -2,7 +2,7 @@ import { router, Stack } from 'expo-router';
 
 import { useCurrentUser } from '@/features/auth/use-session';
 import { useBands } from '@/features/bands/bands-context';
-import { HeaderTextButton } from '@/components/header-text-button';
+import { HeaderButton } from '@/components/header-button';
 import { useTheme } from '@/theme/theme-context';
 
 import { ProfileView } from './profile-view';
@@ -14,7 +14,7 @@ export function ProfileScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ headerRight: () => <HeaderTextButton label="Edit" onPress={() => router.push('/profile-edit')} /> }} />
+      <Stack.Screen options={{ headerRight: () => <HeaderButton kind="edit" onPress={() => router.push('/profile-edit')} /> }} />
       <ProfileView
         name={me.name}
         color={theme.accent}

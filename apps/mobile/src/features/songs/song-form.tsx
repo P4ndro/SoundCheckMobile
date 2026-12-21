@@ -2,7 +2,8 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { HeaderTextButton } from '@/components/header-text-button';
+import { Appear } from '@/components/appear';
+import { HeaderButton } from '@/components/header-button';
 import { SegmentedControl } from '@/components/segmented-control';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { useTheme } from '@/theme/theme-context';
@@ -92,8 +93,8 @@ export function SongForm({ initial = EMPTY, onSave }: Props) {
       automaticallyAdjustKeyboardInsets>
       <Stack.Screen
         options={{
-          headerLeft: () => <HeaderTextButton label="Cancel" onPress={cancel} />,
-          headerRight: () => <HeaderTextButton label={saving ? 'Saving…' : 'Save'} onPress={() => void save()} bold />,
+          headerLeft: () => <HeaderButton kind="cancel" onPress={cancel} />,
+          headerRight: () => <HeaderButton kind="confirm" busy={saving} onPress={() => void save()} />,
         }}
       />
       <Field
@@ -149,9 +150,11 @@ export function SongForm({ initial = EMPTY, onSave }: Props) {
         style={styles.notes}
       />
       {failure ? (
-        <Text accessibilityRole="alert" style={{ color: theme.danger }}>
-          {failure}
-        </Text>
+        <Appear>
+          <Text accessibilityRole="alert" style={{ color: theme.danger }}>
+            {failure}
+          </Text>
+        </Appear>
       ) : null}
     </ScrollView>
   );

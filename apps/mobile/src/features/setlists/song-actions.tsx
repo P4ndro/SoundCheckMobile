@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Alert } from 'react-native';
 
 import { ActionSheet, type SheetAction } from '@/components/action-sheet';
+import { OriginMenu, type Anchor, type MenuAction } from '@/components/origin-menu';
 import { useSongs } from '@/features/songs/songs-context';
 import type { Song } from '@/features/songs/types';
 
@@ -13,12 +14,14 @@ export type SongActionStep = 'menu' | 'setlists' | 'delete';
 /** Press-and-hold menu for a song. Render with a `key` per song so it starts at the first step. */
 type Props = {
   song: Song;
+  /** Where the song was pressed. With it the menu grows out of that spot; without it a bottom sheet is shown. */
+  anchor?: Anchor;
   onClose: () => void;
   initialStep?: SongActionStep;
   onDeleted?: () => void;
 };
 
-export function SongActions({ song, onClose, initialStep = 'menu', onDeleted }: Props) {
+export function SongActions({ song, anchor, onClose, initialStep = 'menu', onDeleted }: Props) {
   const { deleteSong } = useSongs();
   const { setlists, toggleSong } = useSetlists();
   const [step, setStep] = useState(initialStep);
@@ -34,22 +37,23 @@ export function SongActions({ song, onClose, initialStep = 'menu', onDeleted }: 
     onDeleted?.();
   };
 
-  const steps: Record<SongActionStep, { title: string; actions: SheetAction[] }> = {
+  const steps: Record<SongActionStep, { title: string; actions: (SheetAction & MenuAction)[] }> = {
     menu: {
       title: song.title,
       actions: [
-        { label: 'Add to setlist', icon: { ios: 'text.badge.plus', android: 'playlist_add' }, onPress: () => setStep('setlists') },
-        { label: 'Delete song', icon: { ios: 'trash', android: 'delete' }, destructive: true, onPress: () => setStep('delete') },
+        { label: 'Add to setlist', icon: { ios: 'text.badge.plus', android: 'playlist_add' }, keepOpen: true, onPress: () => setStep('setlists') },
+        { label: 'Delete song', icon: { ios: 'trash', android: 'delete' }, destructive: true, keepOpen: true, onPress: () => setStep('delete') },
       ],
     },
     setlists: {
       title: `Setlists with "${song.title}"`,
       actions: [
-        ...setlists.map((setlist): SheetAction => ({
+        ...setlists.map((setlist): SheetAction & MenuAction => ({
           label: setlist.name,
           icon: setlist.songIds.includes(song.id)
             ? { ios: 'checkmark.circle.fill', android: 'check_circle' }
             : { ios: 'circle', android: 'radio_button_unchecked' },
+          keepOpen: true,
           onPress: () => toggleSong(setlist.id, song.id),
         })),
         {
@@ -78,5 +82,7 @@ export function SongActions({ song, onClose, initialStep = 'menu', onDeleted }: 
     },
   };
 
-  return <ActionSheet visible title={steps[step].title} actions={steps[step].actions} onClose={onClose} />;
+  const { title, actions } = steps[step];
+  if (anchor) return <OriginMenu anchor={anchor} actions={actions} onClose={onClose} />;
+  return <ActionSheet visible title={title} actions={actions} onClose={onClose} />;
 }

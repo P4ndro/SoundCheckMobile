@@ -6,7 +6,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from
 
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
-import { HeaderTextButton } from '@/components/header-text-button';
+import { HeaderButton } from '@/components/header-button';
 import { useBands } from '@/features/bands/bands-context';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { useTheme } from '@/theme/theme-context';
@@ -42,7 +42,7 @@ export function JoinBandScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: 'Join a band', headerLeft: () => <HeaderTextButton label="Cancel" onPress={cancel} /> }} />
+      <Stack.Screen options={{ title: 'Join a band', headerLeft: () => <HeaderButton kind="cancel" onPress={cancel} /> }} />
       <Text style={[type.body, { color: theme.muted }]}>Ask a bandmate for the code. You find it in Band profile → Invite.</Text>
       <TextInput
         accessibilityLabel="Invite code"

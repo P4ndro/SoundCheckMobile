@@ -10,6 +10,7 @@ import { SessionErrorScreen } from '@/features/auth/session-error-screen';
 import { useSession } from '@/features/auth/use-session';
 import { BandsProvider, useBands } from '@/features/bands/bands-context';
 import { ChatProvider } from '@/features/chat/chat-context';
+import { ReminderSync } from '@/features/reminders/reminder-sync';
 import { EventsProvider } from '@/features/calendar/events-context';
 import { GoalsProvider } from '@/features/calendar/goals-context';
 import { SetlistsProvider } from '@/features/setlists/setlists-context';
@@ -69,7 +70,7 @@ function Navigation({ status }: { status: NavigationStatus }) {
           <Stack.Screen name="(drawer)" options={{ headerShown: false }} />
           <Stack.Screen name="songs/new" options={{ title: 'New song', presentation: 'modal' }} />
           <Stack.Screen name="songs/edit/[id]" options={{ title: 'Edit song', presentation: 'modal' }} />
-          <Stack.Screen name="setlists/form" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="setlists/form" options={{ presentation: 'transparentModal', animation: 'fade', headerShown: false }} />
           <Stack.Screen name="events/form" options={{ presentation: 'modal' }} />
           <Stack.Screen name="goals/form" options={{ presentation: 'modal' }} />
           <Stack.Screen name="goals/[id]" options={{ title: '' }} />
@@ -95,7 +96,10 @@ function DataProviders({ children }: { children: ReactNode }) {
       <SetlistsProvider>
         <EventsProvider>
           <GoalsProvider>
-            <ChatProvider>{children}</ChatProvider>
+            <ChatProvider>
+              <ReminderSync />
+              {children}
+            </ChatProvider>
           </GoalsProvider>
         </EventsProvider>
       </SetlistsProvider>
