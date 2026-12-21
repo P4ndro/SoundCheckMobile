@@ -1,4 +1,4 @@
-import { createMessageSchema, reminderDoneSchema } from '@soundcheck/shared';
+import { createMessageSchema, messageHeartSchema, reminderDoneSchema } from '@soundcheck/shared';
 import { describe, expect, it } from 'vitest';
 
 describe('chat schemas', () => {
@@ -30,5 +30,11 @@ describe('chat schemas', () => {
     expect(reminderDoneSchema.safeParse({ done: true }).success).toBe(true);
     expect(reminderDoneSchema.safeParse({ done: 'yes' }).success).toBe(false);
     expect(reminderDoneSchema.safeParse({ done: true, userId: 'x' }).success).toBe(false);
+  });
+
+  it('puts a heart on with a plain true or false, and nothing else', () => {
+    expect(messageHeartSchema.safeParse({ on: false }).success).toBe(true);
+    expect(messageHeartSchema.safeParse({ on: 1 }).success).toBe(false);
+    expect(messageHeartSchema.safeParse({ on: true, userId: 'x' }).success).toBe(false);
   });
 });

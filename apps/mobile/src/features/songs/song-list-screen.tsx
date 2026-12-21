@@ -1,23 +1,28 @@
 import { router } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
-import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, useAnimatedScrollHandler, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ExpandingSearch } from '@/components/expanding-search';
 import { IconButton } from '@/components/icon-button';
 import { ListState } from '@/components/list-state';
-import { ScreenHeader } from '@/components/screen-header';
 import { SegmentedControl } from '@/components/segmented-control';
+import { BandSwitcher } from '@/features/bands/band-switcher';
 import { useCurrentBand } from '@/features/bands/bands-context';
 import { SongActions } from '@/features/setlists/song-actions';
 import { useTheme } from '@/theme/theme-context';
-import { radius, space, TOUCH, type } from '@/theme/tokens';
+import { space, TOUCH, type } from '@/theme/tokens';
 
 import { Chip } from './components/chip';
 import { RepertoireProgress } from './components/repertoire-progress';
 import { SongRow } from './components/song-row';
+import { SongSkeleton } from './components/song-skeleton';
+import { useFavorites } from './use-favorites';
 import { useSongs } from './songs-context';
 import { STATUSES, type Song, type SongStatus } from './types';
+
+const AnimatedList = Animated.createAnimatedComponent(FlatList<Song>);
 
 const STATUS_FILTERS = ['all', ...Object.keys(STATUSES)] as ('all' | SongStatus)[];
 
@@ -31,7 +36,31 @@ function BandSongList() {
   const { theme } = useTheme();
   const { songs, isLoading, error, refetch } = useSongs();
   const insets = useSafeAreaInsets();
+  const { isFavorite, toggle } = useFavorites();
   const [query, setQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [titleRow, setTitleRow] = useState(0);
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  // Rows fade in when the first load finishes, then stop animating so scrolling stays quiet.
+  const [fadeRows, setFadeRows] = useState(isLoading);
+  useEffect(() => {
+    if (isLoading) return;
+    const timer = setTimeout(() => setFadeRows(false), 800);
+    return () => clearTimeout(timer);
+  }, [isLoading]);
+
+  // Rows lean against the scroll direction a little, more the faster the list moves.
+  const velocity = useSharedValue(0);
+  const lastOffset = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      velocity.value = event.contentOffset.y - lastOffset.value;
+      lastOffset.value = event.contentOffset.y;
+    },
+    onMomentumEnd: () => {
+      velocity.value = withSpring(0);
+    },
+  });
   const [status, setStatus] = useState<'all' | SongStatus>('all');
   const [pickedGenre, setGenre] = useState<string | null>(null);
   const [showGenres, setShowGenres] = useState(false);
@@ -43,41 +72,38 @@ function BandSongList() {
   const matching = songs.filter(
     (song) =>
       song.title.toLowerCase().includes(query.trim().toLowerCase()) &&
-      (genre === null || song.genre === genre),
+      (genre === null || song.genre === genre) &&
+      (!onlyFavorites || isFavorite(song.id)),
   );
   const visible = matching.filter((song) => status === 'all' || song.status === status);
 
   const header = (
     <View style={styles.header}>
-      <ScreenHeader title="Songs">
-        <IconButton
-          primary
-          label="Add song"
-          icon={{ ios: 'plus', android: 'add' }}
-          onPress={() => router.push('/songs/new')}
+      <BandSwitcher />
+      <View onLayout={(event) => setTitleRow(event.nativeEvent.layout.width)} style={styles.titleRow}>
+        {!searching && (
+          <Animated.Text
+            accessibilityRole="header"
+            entering={FadeIn.duration(160)}
+            exiting={FadeOut.duration(100)}
+            style={[styles.title, { color: theme.text }]}>
+            Songs
+          </Animated.Text>
+        )}
+        <ExpandingSearch
+          open={searching}
+          onOpenChange={setSearching}
+          value={query}
+          onChangeText={setQuery}
+          expandedWidth={Math.max(TOUCH, titleRow - TOUCH - space.s)}
+          label="Search songs"
         />
-      </ScreenHeader>
+        <IconButton primary label="Add song" icon={{ ios: 'plus', android: 'add' }} onPress={() => router.push('/songs/new')} />
+      </View>
       {songs.length > 0 && <RepertoireProgress songs={songs} />}
-      <View style={styles.searchRow}>
-        <View style={[styles.search, { backgroundColor: theme.surface }]}>
-          <SymbolView name={{ ios: 'magnifyingglass', android: 'search' }} tintColor={theme.muted} size={18} />
-          <TextInput
-            accessibilityLabel="Search songs"
-            placeholder="Search"
-            placeholderTextColor={theme.muted}
-            value={query}
-            onChangeText={setQuery}
-            returnKeyType="search"
-            clearButtonMode="while-editing"
-            style={[styles.input, { color: theme.text }]}
-          />
-        </View>
-        <IconButton
-          label="Filter by genre"
-          icon={{ ios: 'line.3.horizontal.decrease', android: 'filter_list' }}
-          active={showGenres || genre !== null}
-          onPress={() => setShowGenres(!showGenres)}
-        />
+      <View style={styles.filters}>
+        <Chip label="Favorites" selected={onlyFavorites} onPress={() => setOnlyFavorites(!onlyFavorites)} />
+        <Chip label={genre ?? 'Genre'} selected={showGenres || genre !== null} onPress={() => setShowGenres(!showGenres)} />
       </View>
       {showGenres && (
         <View style={styles.genres}>
@@ -100,25 +126,37 @@ function BandSongList() {
 
   return (
     <>
-      <FlatList
+      <AnimatedList
         data={visible}
         keyExtractor={(song) => song.id}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         renderItem={({ item, index }) => (
           <SongRow
             song={item}
             first={index === 0}
             last={index === visible.length - 1}
             onLongPress={() => setSelected(item)}
+            favorite={isFavorite(item.id)}
+            onToggleFavorite={() => toggle(item.id)}
+            velocity={velocity}
+            fadeIn={fadeRows}
           />
         )}
         ListHeaderComponent={header}
         ListEmptyComponent={
-          <ListState
-            isLoading={isLoading}
-            error={error}
-            onRetry={refetch}
-            empty={songs.length === 0 ? 'No songs yet. Tap + to add your first.' : 'No songs match. Try another search or filter.'}
-          />
+          isLoading ? (
+            <Animated.View exiting={FadeOut.duration(120)}>
+              <SongSkeleton />
+            </Animated.View>
+          ) : (
+            <ListState
+              isLoading={false}
+              error={error}
+              onRetry={refetch}
+              empty={songs.length === 0 ? 'No songs yet. Tap + to add your first.' : 'No songs match. Try another search or filter.'}
+            />
+          )
         }
         ListFooterComponent={
           visible.length > 0 ? (
@@ -137,9 +175,9 @@ function BandSongList() {
 const styles = StyleSheet.create({
   list: { paddingHorizontal: space.l, paddingBottom: space.xl },
   header: { gap: space.l, marginBottom: space.l },
-  searchRow: { flexDirection: 'row', gap: space.s },
-  search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: TOUCH, borderRadius: radius.m, paddingHorizontal: space.m },
-  input: { ...type.body, flex: 1, paddingVertical: space.s },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.s },
+  title: { ...type.largeTitle, flex: 1 },
+  filters: { flexDirection: 'row', gap: space.s },
   genres: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   hint: { ...type.caption, textAlign: 'center', marginTop: space.l },
 });

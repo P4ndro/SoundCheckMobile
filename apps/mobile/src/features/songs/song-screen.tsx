@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderActions } from '@/components/header-actions';
+import { HeartButton } from '@/components/heart-button';
 import { SegmentedControl } from '@/components/segmented-control';
 import { SongActions, type SongActionStep } from '@/features/setlists/song-actions';
 import { useTheme } from '@/theme/theme-context';
@@ -14,6 +15,7 @@ import { SongDetails } from './components/song-details';
 import { SongTabs } from './components/song-tabs';
 import { formatDuration } from './format';
 import { useSongs } from './songs-context';
+import { useFavorites } from './use-favorites';
 
 const SECTIONS = ['Lyrics', 'Details', 'Tabs'] as const;
 
@@ -21,6 +23,7 @@ export function SongScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { theme } = useTheme();
   const { songs } = useSongs();
+  const { isFavorite, toggle } = useFavorites();
   const insets = useSafeAreaInsets();
   const [section, setSection] = useState<(typeof SECTIONS)[number]>('Lyrics');
   const [stageMode, setStageMode] = useState(false);
@@ -62,11 +65,19 @@ export function SongScreen() {
       />
       {!stageMode && (
         <View style={styles.header}>
-          <View style={styles.heading}>
-            <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
-              {song.title}
-            </Text>
-            <Text style={[type.secondary, { color: theme.muted }]}>{summary}</Text>
+          <View style={styles.headingRow}>
+            <View style={styles.heading}>
+              <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
+                {song.title}
+              </Text>
+              <Text style={[type.secondary, { color: theme.muted }]}>{summary}</Text>
+            </View>
+            <HeartButton
+              active={isFavorite(song.id)}
+              onToggle={() => toggle(song.id)}
+              label={isFavorite(song.id) ? 'Remove from favorites' : 'Add to favorites'}
+              size={26}
+            />
           </View>
           <SegmentedControl
             value={section}
@@ -96,6 +107,7 @@ export function SongScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: { paddingHorizontal: space.l, gap: space.l, paddingBottom: space.s },
-  heading: { gap: space.xs },
+  headingRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.s },
+  heading: { flex: 1, gap: space.xs },
   title: type.title,
 });

@@ -5,7 +5,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-or
 
 import { db } from '@/server/db/client';
 import { uniqueViolation } from '@/server/db/errors';
-import { bands, messageReminderDone, messages } from '@/server/db/schema';
+import { bands, messageHearts, messageReminderDone, messages } from '@/server/db/schema';
 import { conflict, invalid, notFound } from '@/server/http/errors';
 
 type MessageRow = typeof messages.$inferSelect;
@@ -29,7 +29,7 @@ export const HISTORY_SIZE = 50;
 const nextSeq = (bandId: string) =>
   sql`next as (update bands set chat_seq = chat_seq + 1 where id = ${bandId}::uuid returning chat_seq)`;
 
-function toDto(row: MessageRow, doneBy: string[]): MessageDto {
+function toDto(row: MessageRow, doneBy: string[], hearts: string[]): MessageDto {
   return {
     id: row.id,
     bandId: row.bandId,
@@ -39,24 +39,40 @@ function toDto(row: MessageRow, doneBy: string[]): MessageDto {
     seq: row.seq,
     createdAt: row.createdAt.toISOString(),
     reminder: row.remindAt && !row.deletedAt ? { remindAt: row.remindAt.toISOString(), doneBy } : null,
+    hearts: row.deletedAt ? [] : hearts,
     updatedAt: row.updatedAt.toISOString(),
     deletedAt: row.deletedAt?.toISOString() ?? null,
   };
 }
 
-/** Who ticked each reminder off, oldest tick first. */
-async function withDoneBy(rows: MessageRow[]): Promise<MessageDto[]> {
-  const ids = rows.filter((row) => row.remindAt).map((row) => row.id);
-  const byMessage = new Map<string, string[]>();
-  if (ids.length > 0) {
-    const ticks = await db
-      .select({ messageId: messageReminderDone.messageId, userId: messageReminderDone.userId })
-      .from(messageReminderDone)
-      .where(inArray(messageReminderDone.messageId, ids))
-      .orderBy(asc(messageReminderDone.doneAt), asc(messageReminderDone.userId));
-    for (const { messageId, userId } of ticks) byMessage.set(messageId, [...(byMessage.get(messageId) ?? []), userId]);
-  }
-  return rows.map((row) => toDto(row, byMessage.get(row.id) ?? []));
+/** Who ticked each reminder off and who put a heart on each message, oldest first. */
+async function withPeople(rows: MessageRow[]): Promise<MessageDto[]> {
+  const reminderIds = rows.filter((row) => row.remindAt).map((row) => row.id);
+  const ids = rows.map((row) => row.id);
+  const [ticks, hearts] = await Promise.all([
+    reminderIds.length > 0
+      ? db
+          .select({ messageId: messageReminderDone.messageId, userId: messageReminderDone.userId })
+          .from(messageReminderDone)
+          .where(inArray(messageReminderDone.messageId, reminderIds))
+          .orderBy(asc(messageReminderDone.doneAt), asc(messageReminderDone.userId))
+      : [],
+    ids.length > 0
+      ? db
+          .select({ messageId: messageHearts.messageId, userId: messageHearts.userId })
+          .from(messageHearts)
+          .where(inArray(messageHearts.messageId, ids))
+          .orderBy(asc(messageHearts.createdAt), asc(messageHearts.userId))
+      : [],
+  ]);
+  const group = (pairs: { messageId: string; userId: string }[]) => {
+    const byMessage = new Map<string, string[]>();
+    for (const { messageId, userId } of pairs) byMessage.set(messageId, [...(byMessage.get(messageId) ?? []), userId]);
+    return byMessage;
+  };
+  const doneBy = group(ticks);
+  const heartedBy = group(hearts);
+  return rows.map((row) => toDto(row, doneBy.get(row.id) ?? [], heartedBy.get(row.id) ?? []));
 }
 
 // Every query names the band as well as the message, so an id from another band matches nothing.
@@ -77,7 +93,7 @@ export async function listChanged(bandId: string, after: number): Promise<Messag
     .orderBy(asc(messages.seq))
     .limit(PAGE_SIZE + 1);
   const page = rows.slice(0, PAGE_SIZE);
-  return { messages: await withDoneBy(page), hasMore: rows.length > PAGE_SIZE, cursor: page.at(-1)?.seq ?? after };
+  return { messages: await withPeople(page), hasMore: rows.length > PAGE_SIZE, cursor: page.at(-1)?.seq ?? after };
 }
 
 /**
@@ -104,12 +120,12 @@ export async function listHistory(bandId: string, beforeId?: string): Promise<Me
     .orderBy(desc(messages.createdAt), desc(messages.id))
     .limit(HISTORY_SIZE + 1);
   const page = rows.slice(0, HISTORY_SIZE).reverse();
-  return { messages: await withDoneBy(page), hasMore: rows.length > HISTORY_SIZE, cursor };
+  return { messages: await withPeople(page), hasMore: rows.length > HISTORY_SIZE, cursor };
 }
 
 export async function find(bandId: string, messageId: string) {
   const [row] = await db.select().from(messages).where(live(bandId, messageId)).limit(1);
-  return row ? (await withDoneBy([row]))[0] : undefined;
+  return row ? (await withPeople([row]))[0] : undefined;
 }
 
 /** The author of a live message, for deciding who may delete it. */
@@ -168,6 +184,22 @@ export async function setDone(bandId: string, messageId: string, userId: string,
     : sql`tick as (delete from message_reminder_done where message_id = ${messageId}::uuid and user_id = ${userId}::uuid)`;
   await db.execute(sql`
     with ${nextSeq(bandId)}, ${tick}
+    update messages set seq = (select chat_seq from next), updated_at = now()
+    where id = ${messageId}::uuid and band_id = ${bandId}::uuid and deleted_at is null
+  `);
+  return find(bandId, messageId);
+}
+
+/** Puts the caller's heart on a live message, or takes it back, and numbers the change so other devices see it. */
+export async function setHeart(bandId: string, messageId: string, userId: string, on: boolean) {
+  const [row] = await db.select({ id: messages.id }).from(messages).where(live(bandId, messageId)).limit(1);
+  if (!row) return undefined;
+
+  const heart = on
+    ? sql`heart as (insert into message_hearts (message_id, user_id) values (${messageId}::uuid, ${userId}::uuid) on conflict do nothing)`
+    : sql`heart as (delete from message_hearts where message_id = ${messageId}::uuid and user_id = ${userId}::uuid)`;
+  await db.execute(sql`
+    with ${nextSeq(bandId)}, ${heart}
     update messages set seq = (select chat_seq from next), updated_at = now()
     where id = ${messageId}::uuid and band_id = ${bandId}::uuid and deleted_at is null
   `);

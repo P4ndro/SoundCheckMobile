@@ -1,10 +1,11 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { DateTimeField } from '@/components/date-time-field';
 import { HeaderTextButton } from '@/components/header-text-button';
+import { Toggle } from '@/components/toggle';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { useSetlists } from '@/features/setlists/setlists-context';
 import { Chip } from '@/features/songs/components/chip';
@@ -134,11 +135,10 @@ export function GoalFormScreen() {
       )}
       <View style={[styles.switchRow, { backgroundColor: theme.surface }]}>
         <Text style={[type.body, { color: theme.text }]}>Deadline</Text>
-        <Switch
-          accessibilityLabel="Set a deadline"
+        <Toggle
+          label="Set a deadline"
           value={deadline !== null}
           onValueChange={(on) => setDeadline(on ? new Date(daysFromNow(30)) : null)}
-          trackColor={{ true: theme.accent }}
         />
       </View>
       {deadline && <DateTimeField label="Due" mode="date" value={deadline} onChange={setDeadline} />}

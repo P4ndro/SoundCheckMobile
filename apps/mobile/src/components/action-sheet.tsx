@@ -3,6 +3,8 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme/theme-context';
+
+import { HoldToConfirm } from './hold-to-confirm';
 import { radius, space, TOUCH, type } from '@/theme/tokens';
 
 export type SheetAction = {
@@ -10,6 +12,8 @@ export type SheetAction = {
   icon: SymbolViewProps['name'];
   onPress: () => void;
   destructive?: boolean;
+  /** The action must be held down to run. For deletions. */
+  hold?: boolean;
 };
 
 type Props = { visible: boolean; title: string; actions: SheetAction[]; onClose: () => void };
@@ -29,6 +33,13 @@ export function ActionSheet({ visible, title, actions, onClose }: Props) {
         <ScrollView>
           {actions.map((action) => {
             const color = action.destructive ? theme.danger : theme.text;
+            if (action.hold) {
+              return (
+                <View key={action.label} style={styles.hold}>
+                  <HoldToConfirm label={action.label} onConfirm={action.onPress} />
+                </View>
+              );
+            }
             return (
               <Pressable
                 key={action.label}
@@ -49,6 +60,7 @@ export function ActionSheet({ visible, title, actions, onClose }: Props) {
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },
   sheet: { maxHeight: '70%', borderTopLeftRadius: radius.m, borderTopRightRadius: radius.m, padding: space.s },
+  hold: { paddingHorizontal: space.s, paddingVertical: space.xs },
   title: { ...type.caption, textAlign: 'center', paddingVertical: space.m },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: TOUCH + space.s, borderRadius: radius.s, paddingHorizontal: space.m },
 });

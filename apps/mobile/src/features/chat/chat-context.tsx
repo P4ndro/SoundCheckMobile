@@ -1,6 +1,6 @@
 import type { MessageDto, MessagesPageDto } from '@soundcheck/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, use, useCallback, useRef, type ReactNode } from 'react';
+import { createContext, use, useCallback, useRef, useState, type ReactNode } from 'react';
 
 import { useCurrentUser } from '@/features/auth/use-session';
 import { useBandMembers, useCurrentBand } from '@/features/bands/bands-context';
@@ -21,10 +21,15 @@ type ChatState = {
   /** Asks the server what changed since the last look. The chat screen calls it on a timer. */
   sync: () => Promise<void>;
   fetchOlder: () => Promise<void>;
-  /** Shows the message at once. Rejects, after taking it back, if the server refuses it. */
-  send: (input: MessageInput) => Promise<void>;
+  /** Shows the message at once and delivers it in the background. If it cannot be delivered it stays, marked failed. */
+  send: (input: MessageInput) => void;
+  /** Tries to deliver a failed message again. The same id is used, so it can never arrive twice. */
+  resend: (id: string) => void;
+  /** Throws away a message that was never delivered. */
+  discard: (id: string) => void;
   deleteMessage: (id: string) => void;
   toggleReminderDone: (id: string) => void;
+  toggleHeart: (id: string) => void;
 };
 
 /** What is kept per band: the messages the device has seen, and where to continue from. */
@@ -66,6 +71,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const key = chatKey(bandId);
   const path = messagesPath(bandId);
   const loadingOlder = useRef(false);
+  // Messages whose delivery is under way. Anything else that has no server number yet did not arrive.
+  const [delivering, setDelivering] = useState<ReadonlySet<string>>(new Set());
 
   const query = useQuery({
     queryKey: key,
@@ -97,6 +104,33 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
   }, [queryClient, change, refetch, bandId]);
 
+  const track = useCallback((id: string, on: boolean) => {
+    setDelivering((current) => {
+      const next = new Set(current);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+
+  /** Sends one message. The id was made on this device, so sending it again is always safe. */
+  const deliver = useCallback(
+    async (pending: MessageDto) => {
+      track(pending.id, true);
+      try {
+        const body = { id: pending.id, text: pending.text, remindAt: pending.reminder?.remindAt ?? null, replyToId: pending.replyToId };
+        const saved = await enqueue(`chat:${bandId}`, () => api<MessageDto>(messagesPath(bandId), { method: 'POST', body }));
+        // The cursor stays where it is: our own message is not proof that we have seen everything before it.
+        change((cache) => ({ ...cache, messages: merge(cache.messages, [saved]) }));
+      } catch {
+        // It stays in the list as failed, with the text kept, until it is resent or thrown away.
+      } finally {
+        track(pending.id, false);
+      }
+    },
+    [bandId, change, track],
+  );
+
   const people = new Map(members.map((member) => [member.userId, member]));
   const messages = query.data
     ? query.data.messages.map(
@@ -109,6 +143,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           createdAt: dto.createdAt,
           text: dto.text,
           replyToId: dto.replyToId,
+          hearts: dto.hearts,
+          status: dto.seq > 0 ? 'sent' : delivering.has(dto.id) ? 'sending' : 'failed',
           ...(dto.reminder && { reminder: dto.reminder }),
         }),
       )
@@ -133,12 +169,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         loadingOlder.current = false;
       }
     },
-    send: async ({ text, remindAt = null, replyToId = null }) => {
+    send: ({ text, remindAt = null, replyToId = null }) => {
       // The id is made here, so a retried request cannot send the message twice.
-      const id = newId();
       const now = new Date().toISOString();
       const pending: MessageDto = {
-        id,
+        id: newId(),
         bandId,
         authorId: me.id,
         text,
@@ -148,16 +183,18 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         updatedAt: now,
         deletedAt: null,
         reminder: remindAt ? { remindAt, doneBy: [] } : null,
+        hearts: [],
       };
       change((cache) => ({ ...cache, messages: merge(cache.messages, [pending]) }));
-      try {
-        const saved = await enqueue(`chat:${bandId}`, () => api<MessageDto>(path, { method: 'POST', body: { id, text, remindAt, replyToId } }));
-        // The cursor stays where it is: our own message is not proof that we have seen everything before it.
-        change((cache) => ({ ...cache, messages: merge(cache.messages, [saved]) }));
-      } catch (cause) {
-        change((cache) => ({ ...cache, messages: cache.messages.filter((message) => message.id !== id) }));
-        throw cause;
-      }
+      void deliver(pending);
+    },
+    resend: (id) => {
+      const pending = queryClient.getQueryData<Cache>(key)?.messages.find((message) => message.id === id);
+      if (pending && pending.seq === 0 && !delivering.has(id)) void deliver(pending);
+    },
+    discard: (id) => {
+      const pending = queryClient.getQueryData<Cache>(key)?.messages.find((message) => message.id === id);
+      if (pending?.seq === 0) change((cache) => ({ ...cache, messages: cache.messages.filter((message) => message.id !== id) }));
     },
     deleteMessage: (id) =>
       writeThrough<Cache>({
@@ -180,6 +217,20 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           messages: cache.messages.map((message) => (message.id === id ? { ...message, reminder: { ...reminder, doneBy } } : message)),
         }),
         send: () => api(`${path}/${id}/done`, { method: 'PUT', body: { done } }),
+        queue: `chat:${bandId}`,
+      });
+    },
+    toggleHeart: (id) => {
+      const message = queryClient.getQueryData<Cache>(key)?.messages.find((item) => item.id === id);
+      // A message that has not arrived has nothing to react to yet.
+      if (!message || message.seq === 0) return;
+      const on = !message.hearts.includes(me.id);
+      const hearts = on ? [...message.hearts, me.id] : message.hearts.filter((userId) => userId !== me.id);
+      writeThrough<Cache>({
+        queryClient,
+        key,
+        apply: (cache) => ({ ...cache, messages: cache.messages.map((item) => (item.id === id ? { ...item, hearts } : item)) }),
+        send: () => api(`${path}/${id}/heart`, { method: 'PUT', body: { on } }),
         queue: `chat:${bandId}`,
       });
     },

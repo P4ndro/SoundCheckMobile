@@ -1,10 +1,11 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import type { RsvpStatus } from '@soundcheck/shared';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { DateTimeField } from '@/components/date-time-field';
 import { HeaderTextButton } from '@/components/header-text-button';
+import { HoldToConfirm } from '@/components/hold-to-confirm';
 import { useCurrentUser } from '@/features/auth/use-session';
 import { useBandMembers } from '@/features/bands/bands-context';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
@@ -12,7 +13,7 @@ import { useSetlists } from '@/features/setlists/setlists-context';
 import { Chip } from '@/features/songs/components/chip';
 import { Field } from '@/features/songs/components/field';
 import { useTheme } from '@/theme/theme-context';
-import { space, TOUCH, type } from '@/theme/tokens';
+import { space, type } from '@/theme/tokens';
 
 import { useEvents } from './events-context';
 import { EVENT_KINDS, type EventKind } from './types';
@@ -84,23 +85,15 @@ export function EventFormScreen() {
     }
   };
 
-  const confirmDelete = () =>
-    Alert.alert('Delete event?', 'This cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          if (!existing) return;
-          try {
-            await deleteEvent(existing.id);
-            leave();
-          } catch (cause) {
-            Alert.alert('Could not delete the event', cause instanceof Error ? cause.message : 'Try again.');
-          }
-        },
-      },
-    ]);
+  const remove = async () => {
+    if (!existing) return;
+    try {
+      await deleteEvent(existing.id);
+      leave();
+    } catch (cause) {
+      Alert.alert('Could not delete the event', cause instanceof Error ? cause.message : 'Try again.');
+    }
+  };
 
   return (
     <ScrollView
@@ -192,11 +185,7 @@ export function EventFormScreen() {
           {failure}
         </Text>
       ) : null}
-      {existing && (
-        <Pressable accessibilityRole="button" onPress={confirmDelete} style={styles.delete}>
-          <Text style={[type.body, { color: theme.danger }]}>Delete event</Text>
-        </Pressable>
-      )}
+      {existing && <HoldToConfirm label="Delete event" onConfirm={() => void remove()} />}
     </ScrollView>
   );
 }
@@ -214,5 +203,4 @@ const styles = StyleSheet.create({
   group: { gap: space.s },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   notes: { minHeight: 96, textAlignVertical: 'top' },
-  delete: { minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
 });

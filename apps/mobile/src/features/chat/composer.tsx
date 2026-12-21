@@ -1,10 +1,14 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { ActionSheet } from '@/components/action-sheet';
+import { Glass } from '@/components/glass';
 import { IconButton } from '@/components/icon-button';
+import { usePressFeel } from '@/hooks/use-press-feel';
+import { haptic } from '@/lib/haptics';
 import { useTheme } from '@/theme/theme-context';
 import { radius, space, TOUCH, type } from '@/theme/tokens';
 
@@ -17,29 +21,30 @@ type Props = {
   onClearReply: () => void;
 };
 
-/** Text box with an add menu (reminder, for now) and a send button. Photos and files come with file storage. */
+/**
+ * A glass bar that floats over the messages: add menu (reminder, for now), text box and send button.
+ * Photos and files come with file storage.
+ */
 export function Composer({ replyTo, onClearReply }: Props) {
   const { theme } = useTheme();
   const { send } = useChat();
   const [text, setText] = useState('');
   const [attaching, setAttaching] = useState(false);
   const canSend = text.trim().length > 0;
+  // The send button leans toward the thumb like a magnet.
+  const feel = usePressFeel({ pressedScale: 0.9, pull: 0.25, size: TOUCH });
 
   const submit = () => {
     if (!canSend) return;
-    const body = text.trim();
+    haptic.tap();
+    // The message shows at once. If it cannot be delivered it says so in the chat, with a way to resend.
+    send({ text: text.trim(), replyToId: replyTo?.id ?? null });
     setText('');
-    // The message shows at once. If the server refuses it, the text comes back so nothing is lost.
-    const replyToId = replyTo?.id ?? null;
     onClearReply();
-    send({ text: body, replyToId }).catch((cause: unknown) => {
-      setText((current) => current || body);
-      Alert.alert('Message not sent', cause instanceof Error ? cause.message : 'Try again.');
-    });
   };
 
   return (
-    <View style={{ borderColor: theme.border, backgroundColor: theme.background, borderTopWidth: StyleSheet.hairlineWidth }}>
+    <Glass style={styles.panel}>
       {replyTo && (
         <View style={[styles.reply, { backgroundColor: theme.surface, borderColor: theme.accent }]}>
           <View style={styles.replyText}>
@@ -53,31 +58,32 @@ export function Composer({ replyTo, onClearReply }: Props) {
           <IconButton label="Cancel reply" icon={{ ios: 'xmark', android: 'close' }} onPress={onClearReply} />
         </View>
       )}
-    <View style={styles.bar}>
-      <IconButton label="Attach" icon={{ ios: 'plus', android: 'add' }} onPress={() => setAttaching(true)} />
-      <TextInput
-        accessibilityLabel="Message"
-        placeholder="Message"
-        placeholderTextColor={theme.muted}
-        value={text}
-        onChangeText={setText}
-        multiline
-        maxLength={2000}
-        style={[type.body, styles.input, { backgroundColor: theme.surface, color: theme.text }]}
-      />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Send"
-        accessibilityState={{ disabled: !canSend }}
-        disabled={!canSend}
-        onPress={submit}
-        style={[styles.send, { backgroundColor: canSend ? theme.accent : theme.surface }]}>
-        <SymbolView
-          name={{ ios: 'arrow.up', android: 'arrow_upward' }}
-          tintColor={canSend ? theme.onAccent : theme.muted}
-          size={20}
+      <View style={styles.bar}>
+        <IconButton label="Attach" icon={{ ios: 'plus', android: 'add' }} onPress={() => setAttaching(true)} />
+        <TextInput
+          accessibilityLabel="Message"
+          placeholder="Message"
+          placeholderTextColor={theme.muted}
+          value={text}
+          onChangeText={setText}
+          multiline
+          maxLength={2000}
+          style={[type.body, styles.input, { backgroundColor: theme.surface, color: theme.text }]}
         />
-      </Pressable>
+        <Animated.View style={feel.style}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Send"
+            accessibilityState={{ disabled: !canSend }}
+            disabled={!canSend}
+            onPressIn={feel.onPressIn}
+            onPressOut={feel.onPressOut}
+            onPress={submit}
+            style={[styles.send, { backgroundColor: canSend ? theme.accent : theme.surface }]}>
+            <SymbolView name={{ ios: 'arrow.up', android: 'arrow_upward' }} tintColor={canSend ? theme.onAccent : theme.muted} size={20} />
+          </Pressable>
+        </Animated.View>
+      </View>
       {attaching && (
         <ActionSheet
           visible
@@ -95,15 +101,15 @@ export function Composer({ replyTo, onClearReply }: Props) {
           ]}
         />
       )}
-    </View>
-    </View>
+    </Glass>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'flex-end', gap: space.s, paddingHorizontal: space.m, paddingVertical: space.s },
-  reply: { flexDirection: 'row', alignItems: 'center', gap: space.s, marginHorizontal: space.m, marginTop: space.s, paddingLeft: space.m, borderLeftWidth: 3, borderRadius: radius.s },
+  panel: { marginHorizontal: space.s, marginBottom: space.s, borderRadius: 28, overflow: 'hidden' },
+  bar: { flexDirection: 'row', alignItems: 'flex-end', gap: space.s, padding: space.s },
+  reply: { flexDirection: 'row', alignItems: 'center', gap: space.s, marginHorizontal: space.s, marginTop: space.s, paddingLeft: space.m, borderLeftWidth: 3, borderRadius: radius.s },
   replyText: { flex: 1 },
-  input: { flex: 1, maxHeight: 120, minHeight: TOUCH, borderRadius: radius.m, paddingHorizontal: space.m, paddingTop: space.s + 2, paddingBottom: space.s + 2 },
+  input: { flex: 1, maxHeight: 120, minHeight: TOUCH, borderRadius: 22, paddingHorizontal: space.m, paddingTop: space.s + 2, paddingBottom: space.s + 2 },
   send: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, alignItems: 'center', justifyContent: 'center' },
 });

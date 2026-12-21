@@ -17,6 +17,9 @@ export const createMessageSchema = messageInputSchema.extend({ id: z.uuid().opti
 /** Ticks a reminder off for the caller, or takes the tick back. Sending the same value twice changes nothing. */
 export const reminderDoneSchema = z.strictObject({ done: z.boolean() });
 
+/** Puts the caller's heart on a message, or takes it back. Sending the same value twice changes nothing. */
+export const messageHeartSchema = z.strictObject({ on: z.boolean() });
+
 export type MessageDto = {
   id: string;
   bandId: string;
@@ -29,6 +32,8 @@ export type MessageDto = {
   seq: number;
   createdAt: string;
   reminder: { remindAt: string; doneBy: string[] } | null;
+  /** Ids of the members who put a heart on it, oldest first. */
+  hearts: string[];
   updatedAt: string;
   deletedAt: string | null;
 };
